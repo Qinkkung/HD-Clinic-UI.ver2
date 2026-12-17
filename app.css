@@ -586,3 +586,10 @@ body.printrep,html:has(body.printrep){background:#fff!important}
 .wgtip{position:absolute;top:4px;z-index:2;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:14px;box-shadow:0 4px 14px rgba(20,40,60,.14);pointer-events:none;white-space:nowrap}
 @media (max-width:560px){.wtabs3 button{flex:1;padding:0 6px;font-size:15px}}
 .wgc .band{fill:#E8F3E6}
+
+/*b153 กราฟเส้นแบบมีตัวเลขบนจุด */
+.wgc .gl{stroke:#DDE2E8}
+.wgc .base,.wgc .tk{stroke:#B8C1CB;stroke-width:1.2}
+.wgc .ax{font-size:12px;fill:#6A7682}
+.wgc .pv{font-size:13px;font-weight:600;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+.wgc .pvo{fill:#B93B2E;font-weight:700}

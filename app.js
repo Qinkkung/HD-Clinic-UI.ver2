@@ -889,9 +889,9 @@ function waterDay(){
 }
 /* ----- กราฟรายวัน: คลอรีน ความกระด้าง Conductivity น้ำดิบ (แยกกราฟละหน่วย ไม่ใช้แกนคู่) ----- */
 const WG=[
-  {t:'ปริมาณคลอรีนในน้ำ (Chlorination unit)',u:'ppm',lo:0.3,hi:0.5,s:[{k:'clw',n:'คลอรีนในน้ำ',c:'#1F5FA8'}]},
-  {t:'ความกระด้างของน้ำ (Total Hardness)',u:'mg/L',hi:17.1,s:[{k:'hard',n:'Total Hardness',c:'#1F5FA8'}]},
-  {t:'Conductivity Raw water (CD1)',u:'uS/cm',s:[{k:'cd1',n:'CD1',c:'#1F5FA8'}]}];
+  {t:'ปริมาณคลอรีนในน้ำ (Chlorination unit)',u:'ppm',lo:0.3,hi:0.5,s:[{k:'clw',n:'คลอรีนในน้ำ',c:'#4F7FE0'}]},
+  {t:'ความกระด้างของน้ำ (Total Hardness)',u:'mg/L',hi:17.1,s:[{k:'hard',n:'Total Hardness',c:'#4F7FE0'}]},
+  {t:'Conductivity Raw water (CD1)',u:'uS/cm',s:[{k:'cd1',n:'CD1',c:'#4F7FE0'}]}];
 /* นอกเกณฑ์: ต่ำกว่า lo หรือ ตั้งแต่ hi ขึ้นไป (เกณฑ์ "<17.1" = 17.1 ก็ไม่ผ่าน, ช่วง 0.3-0.5 = เกิน 0.5 ไม่ผ่าน) */
 const wgOut=(g,v)=>v!=null&&((g.lo!=null&&v<g.lo)||(g.hi!=null&&(g.lo!=null?v>g.hi:v>=g.hi)));
 const wgLim=g=>g.lo!=null&&g.hi!=null?`เกณฑ์ ${fmtN(g.lo)}–${fmtN(g.hi)}`:g.hi!=null?`เกณฑ์ น้อยกว่า ${fmtN(g.hi)}`:'ยังไม่มีเกณฑ์';
@@ -916,18 +916,22 @@ function waterGraph(){
         ${has?`<div class="wgc"></div>`:`<div class="empty" style="padding:24px 0">เดือนนี้ยังไม่มีบันทึก</div>`}</section>`}).join('')}</div>`;
   $('#wM').onchange=e=>{if(e.target.value){wMon=e.target.value;wgFresh=false;waterGraph()}};
   const draw=()=>$$('.wg').forEach(sec=>{const box=$('.wgc',sec);if(!box)return;const g=WG[+sec.dataset.g];
-    const W=Math.max(280,box.clientWidth),H=W<560?190:220,L=W<560?40:52,R=W<560?14:24,T=14,B=28,pw=W-L-R,ph=H-T-B;
+    const W=Math.max(280,box.clientWidth),H=W<560?230:280,L=W<560?14:24,R=W<560?14:24,T=30,B=30,pw=W-L-R,ph=H-T-B;
     const all=days.flatMap(d=>g.s.map(s=>val(d,s.k))).filter(v=>v!=null);const mx=Math.max(...all,g.hi!=null?g.hi*1.2:0),st=niceMax(mx/4)||1,nt=Math.max(1,Math.ceil(mx/st-1e-9)),ym=st*nt;
     const X=i=>L+(nd===1?pw/2:i*pw/(nd-1)),Y=v=>T+ph-(Math.min(v,ym)/ym)*ph;
     let o=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(g.t)} รายวัน">`;
-    for(let k=0;k<=nt;k++){const v=st*k,yy=Y(v);o+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" class="gl"/><text x="${L-6}" y="${yy+4}" class="ax" text-anchor="end">${fmtN(v)}</text>`}
-    const step=W<560?7:nd>20?2:1;days.forEach((d,i)=>{if(i%step===0||(i===nd-1&&(nd-1)%step>=step/2))o+=`<text x="${X(i)}" y="${H-8}" class="ax" text-anchor="middle">${i+1}</text>`});
+    for(let k=0;k<=nt;k++){const v=st*k,yy=Y(v);o+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" class="${k?'gl':'base'}"/>`}
+    const step=W<560?7:nd>20?2:1;days.forEach((d,i)=>{if(i%step===0||(i===nd-1&&(nd-1)%step>=step/2))o+=`<line x1="${X(i)}" x2="${X(i)}" y1="${T+ph}" y2="${T+ph+5}" class="tk"/><text x="${X(i)}" y="${H-6}" class="ax" text-anchor="middle">${i+1}</text>`});
     if(g.lo!=null&&g.hi!=null)o+=`<rect x="${L}" y="${Y(g.hi)}" width="${pw}" height="${Y(g.lo)-Y(g.hi)}" class="band"/>`;
     [[g.hi,g.lo!=null?'สูงสุด ':'เกณฑ์ ',-5],[g.lo,'ต่ำสุด ',14]].forEach(([v,t,dy])=>{if(v==null)return;const yy=Y(v);o+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" class="lim"/><text x="${W-R}" y="${yy+dy}" class="limt" text-anchor="end">${t}${fmtN(v)}</text>`});
     g.s.forEach(s=>{let p='';let pen=false;days.forEach((d,i)=>{const v=val(d,s.k);if(v==null){pen=false;return}p+=(pen?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1);pen=true});
-      o+=`<path d="${p}" fill="none" stroke="${s.c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
-      days.forEach((d,i)=>{const v=val(d,s.k);if(v==null)return;const over=wgOut(g,v);
-        o+=over?`<circle cx="${X(i)}" cy="${Y(v)}" r="6" class="over"/>`:`<circle cx="${X(i)}" cy="${Y(v)}" r="4" fill="${s.c}" stroke="#fff" stroke-width="2"/>`})});
+      o+=`<path d="${p}" fill="none" stroke="${s.c}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+      /* ตัวเลขบนทุกจุด (แบบในรูป) ถ้าจอแคบจนชนกัน ข้ามตัวที่ชน ส่วนจุดนอกเกณฑ์แสดงเสมอ */
+      let lastX=-1e9;
+      days.forEach((d,i)=>{const v=val(d,s.k);if(v==null)return;const over=wgOut(g,v);const cx=X(i),cy=Y(v);
+        o+=over?`<circle cx="${cx}" cy="${cy}" r="6" class="over"/>`:`<circle cx="${cx}" cy="${cy}" r="4.5" fill="${s.c}" stroke="#fff" stroke-width="1.5"/>`;
+        const t=fmtN(v),w=t.length*7+6;if(!over&&cx-lastX<w)return;lastX=cx;
+        o+=`<text x="${cx}" y="${cy-10}" class="pv${over?' pvo':''}" fill="${s.c}" text-anchor="middle">${t}</text>`})});
     o+=`<line class="xh" x1="0" x2="0" y1="${T}" y2="${T+ph}" visibility="hidden"/><rect x="${L-8}" y="0" width="${pw+16}" height="${H}" fill="transparent" class="hit"/></svg><div class="wgtip" hidden></div>`;
     box.innerHTML=o;
     const svg=$('svg',box),tip=$('.wgtip',box),xh=$('.xh',svg);
