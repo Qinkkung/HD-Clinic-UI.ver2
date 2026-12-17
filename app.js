@@ -906,7 +906,7 @@ function waterGraph(){
   const [y,m]=wMon.split('-').map(Number);const nd=new Date(y,m,0).getDate();const days=[...Array(nd)].map((_,i)=>wMon+'-'+pad(i+1));
   const val=(d,k)=>num(S.water[d]?.v?.[k]);
   $('#wSheet').innerHTML=`${dbBad}<div class="row"><label class="f">เดือน<input class="in" type="month" id="wM" value="${wMon}" max="${TODAY.slice(0,7)}"></label>
-    <span class="muted" style="align-self:flex-end">วันที่ไม่ได้ตรวจเส้นจะขาด · <span class="wgbad">●</span> นอกเกณฑ์ · แตะหรือชี้ที่กราฟเพื่อดูค่า · ดูตัวเลขทั้งหมดที่ ตารางรายเดือน</span></div>
+    <span class="muted" style="align-self:flex-end">วันที่ไม่ได้ตรวจไม่มีจุด · <span class="wgbad">●</span> นอกเกณฑ์ · แตะหรือชี้ที่กราฟเพื่อดูค่า · ดูตัวเลขทั้งหมดที่ ตารางรายเดือน</span></div>
     <div class="wgs">${WG.map((g,gi)=>{
       const bad=days.filter(d=>g.s.some(s=>wgOut(g,val(d,s.k))));const lim=g.lo!=null||g.hi!=null;
       const has=days.some(d=>g.s.some(s=>val(d,s.k)!=null));
@@ -924,7 +924,7 @@ function waterGraph(){
     const step=W<560?7:nd>20?2:1;days.forEach((d,i)=>{if(i%step===0||(i===nd-1&&(nd-1)%step>=step/2))o+=`<line x1="${X(i)}" x2="${X(i)}" y1="${T+ph}" y2="${T+ph+5}" class="tk"/><text x="${X(i)}" y="${H-6}" class="ax" text-anchor="middle">${i+1}</text>`});
     if(g.lo!=null&&g.hi!=null)o+=`<rect x="${L}" y="${Y(g.hi)}" width="${pw}" height="${Y(g.lo)-Y(g.hi)}" class="band"/>`;
     [[g.hi,g.lo!=null?'สูงสุด ':'เกณฑ์ ',-5],[g.lo,'ต่ำสุด ',14]].forEach(([v,t,dy])=>{if(v==null)return;const yy=Y(v);o+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" class="lim"/><text x="${W-R}" y="${yy+dy}" class="limt" text-anchor="end">${t}${fmtN(v)}</text>`});
-    g.s.forEach(s=>{let p='';let pen=false;days.forEach((d,i)=>{const v=val(d,s.k);if(v==null){pen=false;return}p+=(pen?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1);pen=true});
+    g.s.forEach(s=>{let p='';let pen=false;days.forEach((d,i)=>{const v=val(d,s.k);if(v==null)return;p+=(pen?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1);pen=true});
       o+=`<path d="${p}" fill="none" stroke="${s.c}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
       /* ตัวเลขบนทุกจุด (แบบในรูป) ถ้าจอแคบจนชนกัน ข้ามตัวที่ชน ส่วนจุดนอกเกณฑ์แสดงเสมอ */
       let lastX=-1e9;
