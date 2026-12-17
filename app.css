@@ -486,3 +486,28 @@ main.wrap,.prog{padding-left:max(20px,calc((100% - 1880px)/2));padding-right:max
 }
 .wmon th.wd.miss{background:#F6C9C3;color:#7A1F14}
 @media (max-width:560px){.wtop{grid-template-columns:1fr auto}.wtop label:last-child{grid-column:span 2}}
+
+/*b142 ปุ่มอ่านบัตรบนแถบบน */
+.top .btn.card{background:#0E7C66;border-color:#0E7C66;color:#fff;gap:8px}
+.top .btn.card:hover{background:#0B6655}
+.cic{width:22px;height:15px;border:2px solid #fff;border-radius:3px;position:relative;flex:none}
+.cic::before{content:'';position:absolute;left:3px;top:3px;width:6px;height:5px;background:#fff;border-radius:1px}
+.cic::after{content:'';position:absolute;right:2px;top:3px;width:7px;height:2px;background:#fff;box-shadow:0 4px 0 #fff}
+@media (max-width:560px){.top .btn.card{padding:0 10px}.top .btn.card .cic{display:none}}
+/* ระบบน้ำ: ตารางรายเดือนกดแก้ได้, แถบล่างติดกรอบ, มือถือช่องกรอกชิดชื่อรายการ */
+.wmon td.wc{cursor:pointer}
+.wmon td.wc:hover{outline:2px solid var(--pri);outline-offset:-2px}
+main.wrap:has(.wbar){padding-bottom:0}
+.wbar{margin:4px -14px -14px;padding:10px 14px;background:#fff;border-top:1px solid #222;box-shadow:0 -4px 12px rgba(0,0,0,.08);border-radius:0 0 var(--r) var(--r);z-index:2}
+.wv .in.calc::placeholder{color:#8A96A3;font-size:13px}
+.step .in{text-align:right}
+@media (max-width:767px){.wbar{margin:4px -10px -10px;padding:10px}}
+@media (max-width:560px){
+  .wrow{flex-wrap:nowrap;gap:8px;padding:8px}
+  .wl{flex:1 1 auto;font-size:14px}
+  .wv{gap:4px}
+  .wv .in{width:78px;padding:0 8px}
+  .wv.io .in{width:58px}
+  .wu{width:34px;font-size:12px}
+  .seg button{min-width:58px;padding:0 8px}
+}

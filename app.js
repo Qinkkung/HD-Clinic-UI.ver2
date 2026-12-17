@@ -30,6 +30,8 @@ const rcOf=r=>({C:'var(--rC)',S:'var(--rS)',U:'var(--rU)',X:'var(--rX)'})[r];
 const FEE={C:{fee:2000,drug:380},S:{fee:1500,drug:560},U:{fee:0,drug:180},X:{fee:null,drug:null}};
 const DRUGS=['Hemax 4000 ui'];
 
+/* รายชื่อบุคลากรตั้งต้น (ชื่อกลางๆ แต่ละหน่วยเพิ่มชื่อจริงเองจาก dropdown) */
+const STAFF0=['พยาบาล A','พยาบาล B','พยาบาล C','ผู้ช่วยพยาบาล A','ผู้ช่วยพยาบาล B','เจ้าหน้าที่ระบบน้ำ A'];
 /* ---------- state ---------- */
 const KEY='hd2';
 let S;
@@ -62,7 +64,7 @@ function seed(){
       {id:'nd',nm:'เข็มฟอกเลือด',unit:'คู่',min:30,lots:[{lot:'L2611-07',exp:'2028-08-31',q:26}]}
     ],log:[]}};
 }
-function load(){try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&v.v===1){v.water=v.water||{};v.card=v.card||{};return v}}catch(e){}const n=seed();n.water={};n.card={};return n}
+function load(){try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&v.v===1){v.water=v.water||{};v.card=v.card||{};v.staff=v.staff||STAFF0.slice();return v}}catch(e){}const n=seed();n.water={};n.card={};n.staff=STAFF0.slice();return n}
 function save(){localStorage.setItem(KEY,JSON.stringify(S))}
 S=load();
 /* เปิดโปรแกรมใหม่: หน้าหลักว่าง ยังไม่มีผู้ป่วย (แบบโปรแกรมเดิม) */
@@ -131,6 +133,14 @@ async function quit(){
 }
 $('#pickBtn').onclick=()=>pickPatient();
 document.addEventListener('click',e=>{if(e.target.closest('[data-card]'))readCard()});
+/* dropdown รายชื่อบุคลากร: เลือก "+ เพิ่มชื่อใหม่" แล้วพิมพ์ชื่อ เก็บไว้ใช้ครั้งต่อไป */
+const staffSel=(id,v)=>{v=v||localStorage.getItem('hd2By')||'';const L=S.staff.includes(v)||!v?S.staff:[...S.staff,v];
+  return `<select class="in" id="${id}" data-staff><option value="">— เลือกชื่อ —</option>${L.map(n=>`<option ${n===v?'selected':''}>${esc(n)}</option>`).join('')}<option value="__new">+ เพิ่มชื่อใหม่…</option></select>`};
+document.addEventListener('change',async e=>{const sl=e.target.closest('select[data-staff]');if(!sl||sl.value!=='__new')return;
+  const n=await ask({title:'เพิ่มชื่อบุคลากร',body:'<label class="f">ชื่อ - สกุล<input class="in" id="nS" autofocus></label>',
+    buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'เพิ่ม',cls:'pri',value:o=>$('#nS',o).value.trim(),check:o=>!!$('#nS',o).value.trim()}]});
+  if(n){if(!S.staff.includes(n)){S.staff.push(n);save()}sl.insertAdjacentHTML('beforeend','');const o=document.createElement('option');o.textContent=n;sl.insertBefore(o,sl.lastElementChild);sl.value=n}
+  else sl.value=''});
 /* อ่านบัตรประชาชน
    ต่อเครื่องอ่านบัตรจริง: กำหนด window.HD_CARD_READER = async () => ({cid:'เลขบัตร 13 หลัก', name, ...})
    ระบบจะหา HN จากเลขบัตรในทะเบียน (ช่อง เลขประจำตัวประชาชน ในหน้าหลัก)
@@ -169,6 +179,7 @@ function route(){
   const [p,t]=h.split('/');
   $$('#prog [data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===p));
   $('#pickBtn').classList.toggle('hide',p!=='hd'&&p!=='home');
+  $('#cardBtn').classList.toggle('hide',!['hd','home','reg'].includes(p));
   head();
   if(p!=='hd')$('#main').classList.remove('fit');
   if(p==='home'){$('#pageTtl').textContent='หน่วยไตเทียม';renderHome()}
@@ -209,15 +220,12 @@ function renderBeds(){
     <th>พยาบาล</th><th>แพทย์</th><th class="c">สิทธิ์</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
   <div class="bedfoot">
     <div><div class="muted">ใช้รหัสนี้ กับรายการใหม่</div><div class="rad"><label><input type="radio" name="defS" value="Y" ${S.defSend==='Y'?'checked':''}>ส่งได้</label><label><input type="radio" name="defS" value="N" ${S.defSend==='N'?'checked':''}>ยังไม่ส่ง</label></div></div>
-    <button class="btn" id="addBed" type="button">เพิ่มเตียง</button>
-    <button class="btn" data-card type="button">อ่านบัตร</button>
     <div class="sumbox"><span>ผู้ป่วย ที่รับไว้<b class="num">${inBeds}</b> ราย</span><span>จำหน่ายแล้ววันนี้<b class="num">${done}</b> ราย</span><span>รวมบริการ<b class="num">${S.recs.length}</b> ราย</span></div>
   </div>
 `;
   fitRows();
   $$('#sheet tbody tr').forEach(tr=>tr.onclick=()=>{const u=+tr.dataset.u;S.beds[u]?openForm({bed:u}):pickPatient(u)});
   $$('[name=defS]').forEach(r=>r.onchange=()=>{S.defSend=r.value;save()});
-  $('#addBed').onclick=()=>{S.nBeds++;S.beds.push(null);save();renderBeds()};
   if(pendPick){const t=pendPick;pendPick=null;pickPatient(t.toBed)}
 }
 
@@ -288,7 +296,7 @@ function openForm({bed,recId}){
   const body=`<div class="sx" id="fx">
   <div>
     <div class="sxhead"><div class="bed">${pad((x.u??bed)+1)}</div>
-      <div class="box">hcode<b>${esc(S.hcode||'-')}</b></div><div class="box">HN<b class="num">${p.hn}</b></div><div class="box ${green(x.right,p.hn,x.date)?'gov':''}" id="fNameBox" style="flex:1">ชื่อ<b>${esc(p.name)}</b></div><button type="button" class="btn sm" data-card style="align-self:center">อ่านบัตร</button></div>
+      <div class="box">hcode<b>${esc(S.hcode||'-')}</b></div><div class="box">HN<b class="num">${p.hn}</b></div><div class="box ${green(x.right,p.hn,x.date)?'gov':''}" id="fNameBox" style="flex:1">ชื่อ<b>${esc(p.name)}</b></div></div>
     <div class="adm">
       <div class="vt">
         ${bed!=null?'<button type="button" class="btn sm redo" id="fDel">ลบรายการ</button>':'<span></span>'}<span class="lb">Date</span><span class="lb">Time</span><span class="lb">Wt. kg.</span><span class="lb x">BP s</span><span class="lb x">BP d</span>
@@ -567,7 +575,7 @@ function renderReg(){
   $('#main').innerHTML=`<div class="tabs"><button type="button" data-r="reg" class="${regTab==='reg'?'on':''}">ทะเบียน</button><button type="button" data-r="ref" class="${regTab==='ref'?'on':''}">ผู้ป่วยส่งต่อ</button></div>
   <div class="sheet"><div class="reg"><div style="min-width:0">
     <div class="row"><label class="f search" style="flex:1">ค้นหาชื่อหรือ HN<input class="in" id="rq" autocomplete="off" placeholder="พิมพ์ชื่อหรือ HN"></label>
-      <button class="btn" data-card type="button" style="align-self:flex-end">อ่านบัตร</button><label class="f" style="width:170px">สิทธิ์<select class="in" id="rr"><option value="">ทุกสิทธิ์</option>${Object.keys(RTN).map(k=>`<option value="${k}">${k} ${RTN[k]}</option>`).join('')}</select></label>
+      <label class="f" style="width:170px">สิทธิ์<select class="in" id="rr"><option value="">ทุกสิทธิ์</option>${Object.keys(RTN).map(k=>`<option value="${k}">${k} ${RTN[k]}</option>`).join('')}</select></label>
       ${regTab==='ref'?'<button class="btn pri" id="admit" type="button" style="align-self:flex-end">รับเข้ารักษา</button>':''}</div>
     <div class="tw mt2"><table class="g"><thead><tr><th>hreg</th><th>hn</th><th>name</th><th>flag</th><th>T</th><th>last sess</th><th class="c">u</th><th class="c">sh</th><th class="n">BF</th><th class="c">PT</th><th class="n">payrate</th><th>Last Update</th><th>Auth Code</th></tr></thead><tbody id="rl"></tbody></table></div>
     <p class="muted mt2">${regTab==='reg'?'คนไข้ทั้งหมดของหน่วย รวมคนที่เคยฟอกแล้วย้ายไป · คลิกชื่อเพื่อดูหรือแก้ข้อมูล':'คนไข้ที่จำหน่าย/ส่งต่อ · คนไข้มาใหม่หรือรับส่งต่อที่สิทธิ์ผ่านแล้ว กด รับเข้ารักษา'}</p></div>
@@ -665,7 +673,7 @@ const WSEC=[
   ['Feed pump',[['fp1','ปั๊มจ่ายน้ำ 1','>40','psi','n'],['fp2','ปั๊มจ่ายน้ำ 2','>40','psi','n']]],
   ['ถังเก็บน้ำดิบ',[['rtk','การทำงานของชุดควบคุม','ปกติ/ไม่ปกติ','','ok:ปกติ/ไม่ปกติ']]],
   ['Multimedia',[...IO('mm'),CLK('mmc')]],
-  ['Softener',[...IO('sf'),CLK('sfc'),['salt','ระดับเกลือในถัง','','ลิตร','n'],['hard','ความกระด้างของน้ำ (Total Hardness)','<17.1','mg/L','n']]],
+  ['Softener',[...IO('sf'),CLK('sfc'),['salt','ระดับเกลือในถัง','','','tick'],['hard','ความกระด้างของน้ำ (Total Hardness)','<17.1','mg/L','n']]],
   ['Activated carbon 1',[...IO('c1'),CLK('c1c'),['c1r','ปริมาณคลอรีน (Residual Chlorine)','<0.1','mg/L','n']]],
   ['Activated carbon 2',[...IO('c2'),CLK('c2c'),['c2r','ปริมาณคลอรีน (Residual Chlorine)','<0.1','mg/L','n']]],
   ['5 Micron filter',[...IO('m5')]]]],
@@ -692,7 +700,7 @@ function wCalc(t,V){const g=k=>num(V[k]);
   if(t==='calc:rcv'){const a=g('qp'),b=g('qc');return a!=null&&b!=null&&a+b>0?(a/(a+b)*100).toFixed(1):''}
   if(t==='calc:srj'){const a=g('cd1'),b=g('cd2');return a!=null&&b!=null&&a>0?((a-b)/a*100).toFixed(1):''}
   return ''}
-const wDone=(it,V)=>{const t=it[4];if(t==='io')return V[it[0]+'_i']!=null&&V[it[0]+'_i']!==''&&V[it[0]+'_o']!=null&&V[it[0]+'_o']!=='';if(t==='n'||t.startsWith('ok'))return V[it[0]]!=null&&V[it[0]]!=='';return null};
+const wDone=(it,V)=>{const t=it[4];if(t==='io')return V[it[0]+'_i']!=null&&V[it[0]+'_i']!==''&&V[it[0]+'_o']!=null&&V[it[0]+'_o']!=='';if(t==='n'||t==='tick'||t.startsWith('ok'))return V[it[0]]!=null&&V[it[0]]!=='';return null};
 const wIsBad=(it,V)=>{const t=it[4];if(t.startsWith('ok'))return V[it[0]]==='N';if(t==='n')return wBad(it[2],V[it[0]]);if(t.startsWith('drop')||t.startsWith('calc'))return wBad(it[2],wCalc(t,V));return false};
 let wTab='day',wDay=null,wMon=null;
 function renderWater(){
@@ -717,14 +725,16 @@ function waterPick(){
 function waterDay(){
   if(!wDay)return waterPick();
   const rec=S.water[wDay];const V={...(rec?.v||{})};
-  const unitT=it=>[it[2]&&!it[4].startsWith('ok')&&'ค่าปกติ '+it[2],it[3]].filter(Boolean).join(' · ');
+  const CALCN={'calc:rcv':'คำนวณจาก QP และ QC','calc:srj':'คำนวณจาก CD1 และ CD2 (กรอกที่ Conductivity 1, 2)'};
+  const unitT=it=>{const t=it[4];return [it[2]&&!t.startsWith('ok')&&'ค่าปกติ '+it[2],t.startsWith('drop')&&'คำนวณจาก เข้า − ออก',CALCN[t]].filter(Boolean).join(' · ')};
   const ctl=it=>{const [k,,,u,t]=it;
     if(t==='n')return `<div class="wv"><input class="in num" data-k="${k}" value="${esc(V[k]??'')}" inputmode="decimal" aria-label="${esc(it[1])}"><span class="wu">${u}</span></div>`;
     if(t==='io')return `<div class="wv io"><input class="in num" data-k="${k}_i" value="${esc(V[k+'_i']??'')}" inputmode="decimal" placeholder="เข้า" aria-label="แรงดันน้ำเข้า"><span>/</span><input class="in num" data-k="${k}_o" value="${esc(V[k+'_o']??'')}" inputmode="decimal" placeholder="ออก" aria-label="แรงดันน้ำออก"><span class="wu">${u}</span></div>`;
+    if(t==='tick')return `<div class="wv"><div class="seg" data-k="${k}"><button type="button" data-v="Y" class="${V[k]==='Y'?'on':''}">✓ ตรวจแล้ว</button></div></div>`;
     if(t.startsWith('ok')){const [g,b]=t.slice(3).split('/');return `<div class="wv"><div class="seg" data-k="${k}"><button type="button" data-v="Y" class="${V[k]==='Y'?'on':''}">${g}</button><button type="button" data-v="N" class="${V[k]==='N'?'on bad':''}">${b}</button></div></div>`}
-    return `<div class="wv"><input class="in num calc" data-c="${k}" readonly tabindex="-1" aria-label="${esc(it[1])} (คิดให้)"><span class="wu">${u}</span></div>`};
+    return `<div class="wv"><input class="in num calc" data-c="${k}" readonly tabindex="-1" placeholder="อัตโนมัติ" aria-label="${esc(it[1])} (คิดให้)"><span class="wu">${u}</span></div>`};
   $('#wSheet').innerHTML=`<div class="wat">
-    <div class="wtop"><label class="f">วันที่ตรวจ<input class="in" type="date" id="wD" value="${wDay}" max="${TODAY}"></label><button class="btn" id="wBack" type="button" style="align-self:flex-end">เลือกวันอื่น</button><label class="f">ผู้ตรวจสอบ *<input class="in" id="wBy" value="${esc(rec?.by||localStorage.getItem('hd2By')||'')}"></label></div>
+    <div class="wtop"><label class="f">วันที่ตรวจ<input class="in" type="date" id="wD" value="${wDay}" max="${TODAY}"></label><button class="btn" id="wBack" type="button" style="align-self:flex-end">เลือกวันอื่น</button><label class="f">ผู้ตรวจสอบ *${staffSel('wBy',rec?.by)}</label></div>
     ${rec?`<div class="ok">ส่งแล้ว ${fmtAt(rec.at)} โดย ${esc(rec.by)} จาก${rec.from} · แก้แล้วกดส่งใหม่ได้</div>`:''}
     ${WSEC.map(([sec,gs])=>`<h3 class="wsec">${sec}</h3><div class="wcols">${gs.map(([g,its])=>`<div class="wgrp"><div class="wgh">${esc(g)}</div>${its.map(it=>`<div class="wrow" data-row="${it[0]}"><div class="wl">${esc(it[1])}<small>${esc(unitT(it))}</small></div>${ctl(it)}</div>`).join('')}</div>`).join('')}</div>`).join('')}
     <div class="wbar"><span id="wCnt"></span><button class="btn pri" id="wSend" type="button">ส่งไปที่คอม</button></div></div>`;
@@ -752,12 +762,12 @@ function waterDay(){
 }
 function waterMon(){
   const [y,m]=wMon.split('-').map(Number);const nd=new Date(y,m,0).getDate();const days=[...Array(nd)].map((_,i)=>wMon+'-'+pad(i+1));
-  const cell=(it,d)=>{const r=S.water[d];if(!r)return '<td></td>';const V=r.v,t=it[4];let s='';
+  const cell=(it,d)=>{const r=S.water[d];if(!r)return d<=TODAY?`<td class="wc" data-d="${d}"></td>`:'<td></td>';const V=r.v,t=it[4];let s='';
     if(t==='io')s=V[it[0]+'_i']!=null||V[it[0]+'_o']!=null?(V[it[0]+'_i']??'')+'/'+(V[it[0]+'_o']??''):'';
-    else if(t.startsWith('ok'))s=V[it[0]]==='Y'?'✓':V[it[0]]==='N'?'✗':'';
+    else if(t.startsWith('ok')||t==='tick')s=V[it[0]]==='Y'?'✓':V[it[0]]==='N'?'✗':'';
     else if(t==='n')s=V[it[0]]??'';else s=wCalc(t,V);
-    return `<td class="c num ${wIsBad(it,V)?'wbad':''}">${esc(s)}</td>`};
-  $('#wSheet').innerHTML=`<div class="row"><label class="f">เดือน<input class="in" type="month" id="wM" value="${wMon}"></label><span style="align-self:flex-end">ตรวจแล้ว <b class="num">${days.filter(d=>S.water[d]).length}</b> วัน${wMiss(wMon).length?` · <span class="badt">ยังไม่ตรวจ ${wMiss(wMon).length} วัน</span>`:''} <span class="muted">· กดเลขวันเพื่อเปิดบันทึกของวันนั้น</span></span><span style="flex:1"></span><button class="btn" id="wPrint" type="button" style="align-self:flex-end">พิมพ์</button></div>
+    return `<td class="c num wc ${wIsBad(it,V)?'wbad':''}" data-d="${d}" title="กดเพื่อแก้ไขวันนี้">${esc(s)}</td>`};
+  $('#wSheet').innerHTML=`<div class="row"><label class="f">เดือน<input class="in" type="month" id="wM" value="${wMon}"></label><span style="align-self:flex-end">ตรวจแล้ว <b class="num">${days.filter(d=>S.water[d]).length}</b> วัน${wMiss(wMon).length?` · <span class="badt">ยังไม่ตรวจ ${wMiss(wMon).length} วัน</span>`:''} <span class="muted">· กดเลขวันหรือช่องไหนก็ได้ เพื่อเปิดแก้ไขวันนั้น</span></span><span style="flex:1"></span><button class="btn" id="wPrint" type="button" style="align-self:flex-end">พิมพ์</button></div>
   <div class="tw mt2 wmon"><table class="g"><thead><tr><th>รายการ</th><th>การตรวจ</th><th class="c">ค่าปกติ</th><th class="c">หน่วย</th>${days.map((d,i)=>`<th class="c wd ${S.water[d]?'has':d<=TODAY?'miss':''}" data-d="${d}" title="${S.water[d]?'ตรวจแล้ว':d<=TODAY?'ยังไม่ตรวจ':''}">${i+1}</th>`).join('')}</tr></thead><tbody>
   ${WSEC.map(([sec,gs])=>`<tr class="wsr"><td colspan="${4+nd}">${sec}</td></tr>${gs.map(([g,its])=>its.map((it,j)=>`<tr>${j===0?`<td rowspan="${its.length}" class="wg">${esc(g)}</td>`:''}<td>${esc(it[1])}</td><td class="c">${esc(it[2])}</td><td class="c">${esc(it[3])}</td>${days.map(d=>cell(it,d)).join('')}</tr>`).join('')).join('')}`).join('')}
   <tr><td colspan="4" class="c"><b>ผู้ตรวจสอบ</b></td>${days.map(d=>`<td class="c wby">${esc(S.water[d]?.by||'')}</td>`).join('')}</tr>
@@ -765,7 +775,7 @@ function waterMon(){
   <p class="muted mt2">เลขวันพื้นเขียว = ตรวจแล้ว · พื้นแดง = ยังไม่ตรวจ · ตัวแดง = นอกเกณฑ์ · ✓ ปกติ / ตรง / ติด / ไม่รั่ว · ✗ ไม่ปกติ / ไม่ตรง / ดับ / รั่ว</p>`;
   $('#wM').onchange=e=>{if(e.target.value){wMon=e.target.value;waterMon()}};
   $('#wPrint').onclick=()=>print();
-  $$('th.wd').forEach(th=>th.onclick=()=>{wDay=th.dataset.d>TODAY?TODAY:th.dataset.d;wTab='day';renderWater()});
+  $$('.wmon [data-d]').forEach(c=>c.onclick=()=>{if(c.dataset.d>TODAY)return;wDay=c.dataset.d;wTab='day';renderWater()});
 }
 
 /* ================= สต็อก ================= */
@@ -788,7 +798,7 @@ function renderStock(){
 const fmtAt=s=>{const d=new Date(s);return thS(iso(d))+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
 async function countStock(){
   const its=S.stock.items;
-  const v=await ask({title:'นับสต็อก',cls:'mid',body:`<label class="f">ผู้นับ *<input class="in" id="cBy" value="${esc(localStorage.getItem('hd2By')||'')}" autofocus></label>
+  const v=await ask({title:'นับสต็อก',cls:'mid',body:`<label class="f">ผู้นับ *${staffSel('cBy')}</label>
     <p class="muted mt2">ตัวเลขตั้งต้นคือยอดในระบบ ใส่จำนวนที่นับได้จริง</p>
     ${its.map(i=>`<div class="sitem mt2"><div><div class="nm">${esc(i.nm)}</div><div class="meta">ในระบบ ${qOf(i)} ${i.unit}</div></div>
       <div class="step"><button type="button" class="btn" data-m="${i.id}" aria-label="ลด">−</button><input class="in num" data-c="${i.id}" value="${qOf(i)}" inputmode="numeric" aria-label="${esc(i.nm)} นับได้"><button type="button" class="btn" data-p="${i.id}" aria-label="เพิ่ม">+</button></div></div>`).join('')}`,
@@ -810,7 +820,7 @@ async function moveStock(sign){
     <label class="f mt2">จำนวน *<input class="in n num" id="mQ" inputmode="numeric" autofocus></label>
     ${sign>0?`<div class="row mt2"><label class="f" style="flex:1">ล็อต *<input class="in" id="mL"></label><label class="f" style="flex:1">วันหมดอายุ *<input class="in" type="date" id="mE"></label></div>`
       :`<label class="f mt2">เหตุผล<select class="in" id="mR"><option>ใช้ในหน่วย</option><option>ชำรุด</option><option>หมดอายุ</option><option>คืนบริษัท</option></select></label>`}
-    <label class="f mt2">ผู้ทำรายการ *<input class="in" id="mB" value="${esc(localStorage.getItem('hd2By')||'')}"></label>`,
+    <label class="f mt2">ผู้ทำรายการ *${staffSel('mB')}</label>`,
     buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'บันทึก',cls:'pri',value:o=>({id:$('#mI',o).value,q:parseInt($('#mQ',o).value),lot:$('#mL',o)?.value.trim(),exp:$('#mE',o)?.value,why:$('#mR',o)?.value,by:$('#mB',o).value.trim()}),
       check:o=>{let ok=true;const need=['mQ','mB'].concat(sign>0?['mL','mE']:[]);need.forEach(id=>{const x=$('#'+id,o);const bad=!x.value.trim()||(id==='mQ'&&!(parseInt(x.value)>0));x.style.borderColor=bad?'var(--danger)':'';if(bad&&ok){x.focus();ok=false}});
         if(ok&&sign<0){const it=its.find(i=>i.id===$('#mI',o).value);if(parseInt($('#mQ',o).value)>qOf(it)){$('#mQ',o).style.borderColor='var(--danger)';ok=false}}return ok}}],
