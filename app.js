@@ -35,38 +35,25 @@ const STAFF0=['พยาบาล A','พยาบาล B','พยาบาล 
 /* ---------- state ---------- */
 const KEY='hd2';
 let S;
+/* เริ่มต้นว่าง: ไม่มีรายการฟอก รอบส่ง Hct สต็อก หรือบันทึกระบบน้ำ มีแค่ทะเบียนผู้ป่วยของหน่วย (data.js) และชื่อรายการสต็อก */
 function seed(){
-  const recs=[];const last=ser2iso(D.last);
-  const prev=ser2iso(D.last-1);let fixN=0,no=4180;
-  D.S.forEach((r,k)=>{
-    const [pi,ser,sh,bed,right,esa]=r;const date=ser2iso(ser);const hn=D.P[pi][0];
-    const st0=[[360,600],[600,840],[840,1140]][sh-1]||[360,600];
-    const v=(D.R||{})[date+'|'+hn]||{};
-    const tS=v.tS||pad(st0[0]/60|0)+':'+pad(st0[0]%60);
-    const tE=v.tE||pad((st0[0]+240)/60|0)+':'+pad((st0[0]+240)%60);
-    const rec={id:'r'+k,date,pi,u:bed-1,shift:sh,tS,tE,wPre:v.wPre??null,wPost:v.wPost??null,sPre:v.sPre||'',dPre:v.dPre||'',sPost:v.sPost||'',dPost:v.dPost||'',
-      hct:v.hct??null,va:v.va==='AVF'?'shunt':'',dzt:v.dzt||'',bfr:v.bfr||'',uf:v.uf||'',nd:v.nd||'',mode:'C',spec:'',
-      claim:true,drugs:esa?[{d:DRUGS[0],q:1}]:[],labs:[],send:'Y',right:RT[right]||'X',st:'pass',recNo:'',reason:''};
-    if(date===last){rec.st='wait';rec.pkg='p0'}
-    else{rec.recNo=String(no+(ser%97));if(date===prev&&esa&&fixN<2){rec.st='fix';rec.reason='รหัส 36: ข้อมูลยาไม่ถูกต้อง';fixN++}}
-    recs.push(rec);
-  });
-  const hct={};for(const hn in D.H)hct[hn]={v:D.H[hn][0],d:D.H[hn][1]};
-  return {v:1,hcode:'',nBeds:20,beds:Array(20).fill(null),recs,hct,pts:{},defSend:'Y',seq:4300,
-    pkgs:[{id:'p0',name:'รอบส่ง '+thS(last),at:last+' 16:30',ids:recs.filter(r=>r.pkg==='p0').map(r=>r.id),st:'sent'}],
-    log:[],sks:ser2iso(D.last-12),
+  return {v:2,hcode:'',nBeds:20,beds:Array(20).fill(null),recs:[],hct:{},pts:{},defSend:'Y',seq:1,
+    pkgs:[],log:[],sks:'',water:{},card:{},staff:STAFF0.slice(),
     stock:{items:[
-      {id:'esa',nm:'Hemax 4000 ui',unit:'เข็ม',min:20,lots:[{lot:'L2610-01',exp:'2027-06-30',q:46},{lot:'L2611-02',exp:'2027-09-30',q:30}]},
-      {id:'dzA',nm:'ตัวกรอง A',unit:'ชิ้น',min:15,lots:[{lot:'L2609-03',exp:'2028-01-31',q:22}]},
-      {id:'dzB',nm:'ตัวกรอง B',unit:'ชิ้น',min:15,lots:[{lot:'L2610-04',exp:'2028-03-31',q:9}]},
-      {id:'flA',nm:'น้ำยา A',unit:'แกลลอน',min:40,lots:[{lot:'L2611-05',exp:'2027-05-31',q:72}]},
-      {id:'bl',nm:'ชุดสายส่งเลือด',unit:'ชุด',min:30,lots:[{lot:'L2610-06',exp:'2028-06-30',q:41}]},
-      {id:'nd',nm:'เข็มฟอกเลือด',unit:'คู่',min:30,lots:[{lot:'L2611-07',exp:'2028-08-31',q:26}]}
+      {id:'esa',nm:'Hemax 4000 ui',unit:'เข็ม',min:20,lots:[]},
+      {id:'dzA',nm:'ตัวกรอง A',unit:'ชิ้น',min:15,lots:[]},
+      {id:'dzB',nm:'ตัวกรอง B',unit:'ชิ้น',min:15,lots:[]},
+      {id:'flA',nm:'น้ำยา A',unit:'แกลลอน',min:40,lots:[]},
+      {id:'bl',nm:'ชุดสายส่งเลือด',unit:'ชุด',min:30,lots:[]},
+      {id:'nd',nm:'เข็มฟอกเลือด',unit:'คู่',min:30,lots:[]}
     ],log:[]}};
 }
-function load(){try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&v.v===1){v.water=v.water||{};v.card=v.card||{};v.staff=v.staff||STAFF0.slice();return v}}catch(e){}const n=seed();n.water={};n.card={};n.staff=STAFF0.slice();return n}
+function load(){let old=null;try{old=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+  if(old&&old.v===2){old.water=old.water||{};old.card=old.card||{};old.staff=old.staff||STAFF0.slice();return old}
+  /* ข้อมูลรุ่นก่อน (v1) มีรายการฟอกตั้งต้น: เริ่มใหม่ว่าง เก็บไว้แค่ HCode และรายชื่อบุคลากร */
+  const n=seed();if(old){n.hcode=old.hcode||'';if(old.staff)n.staff=old.staff}return n}
 function save(){localStorage.setItem(KEY,JSON.stringify(S))}
-S=load();
+S=load();save();
 /* เปิดโปรแกรมใหม่: หน้าหลักว่าง ยังไม่มีผู้ป่วย (แบบโปรแกรมเดิม) */
 if(!sessionStorage.hd2open){sessionStorage.hd2open=1;S.cur=null;save()}
 
@@ -571,7 +558,7 @@ async function outPt(i,kind){const p=pt(i);const o=S.pts[p.hn]||{};
 /* ================= ทะเบียน ================= */
 let regTab='reg';
 function renderReg(){
-  const due=new Date(S.sks);due.setDate(due.getDate()+15);const over=iso(due)<=TODAY;
+  const due=new Date(S.sks||TODAY);due.setDate(due.getDate()+15);const over=!S.sks||iso(due)<=TODAY;
   $('#main').innerHTML=`<div class="tabs"><button type="button" data-r="reg" class="${regTab==='reg'?'on':''}">ทะเบียน</button><button type="button" data-r="ref" class="${regTab==='ref'?'on':''}">ผู้ป่วยส่งต่อ</button></div>
   <div class="sheet"><div class="reg ${regTab==='ref'?'one':''}"><div style="min-width:0">
     <div class="row"><label class="f search" style="flex:1">ค้นหาชื่อหรือ HN<input class="in" id="rq" autocomplete="off" placeholder="พิมพ์ชื่อหรือ HN"></label>
@@ -582,7 +569,7 @@ function renderReg(){
   ${regTab==='ref'?'':`<div class="panel sksbox"><button class="btn pri" id="sks" type="button" style="width:100%">ตรวจ สกส.</button>
     <p class="muted" style="margin:8px 0 0">ปรับปรุงข้อมูลล่าสุด<br><b class="num">${th(S.sks)}</b></p>
     <p class="muted" style="margin:6px 0">ต้องกดทุก 15 วัน คนไข้ที่รับใหม่จึงจะเข้าฐานข้อมูลกลาง</p>
-    ${over?`<div class="bad">เลยกำหนดแล้ว (ครบ ${th(iso(due))})</div>`:`<div class="ok">ครั้งถัดไป ${th(iso(due))}</div>`}</div>`}
+    ${!S.sks?'<div class="bad">ยังไม่เคยปรับปรุงข้อมูล</div>':over?`<div class="bad">เลยกำหนดแล้ว (ครบ ${th(iso(due))})</div>`:`<div class="ok">ครั้งถัดไป ${th(iso(due))}</div>`}</div>`}
   </div></div>`;
   $$('[data-r]').forEach(b=>b.onclick=()=>{regTab=b.dataset.r;renderReg()});
   const draw=()=>{const q=$('#rq').value.trim().toLowerCase(),rr=$('#rr').value;
