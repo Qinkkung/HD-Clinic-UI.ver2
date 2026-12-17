@@ -585,3 +585,4 @@ body.printrep,html:has(body.printrep){background:#fff!important}
 .wgbad{color:#B93B2E;font-weight:600}
 .wgtip{position:absolute;top:4px;z-index:2;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:14px;box-shadow:0 4px 14px rgba(20,40,60,.14);pointer-events:none;white-space:nowrap}
 @media (max-width:560px){.wtabs3 button{flex:1;padding:0 6px;font-size:15px}}
+.wgc .band{fill:#E8F3E6}
