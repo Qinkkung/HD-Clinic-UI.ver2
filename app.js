@@ -450,7 +450,7 @@ function renderSum(){
   const dayAll=S.recs.filter(r=>r.date===selDay),nN=dayAll.filter(r=>r.send==='N').length;
   const list=dayAll.filter(r=>sumShowN||r.send!=='N').sort((a,b)=>(a.tS||'').localeCompare(b.tS||'')||a.u-b.u);
   const toPack=S.recs.filter(r=>r.st==='ready'||r.st==='resend');
-  const rangeA=$('#rgA')?.value||days[days.length-1],rangeB=$('#rgB')?.value||days[0];
+  const rangeA=$('#rgA')?.value||TODAY.slice(0,8)+'01',rangeB=$('#rgB')?.value||TODAY,rgMode=$('#rgS')?.checked?'s':'d';
   const recv=S.pkgs.find(p=>p.st==='recv'),outP=S.pkgs.filter(p=>p.st==='out');
   $('#sheet').innerHTML=`<div id="topArea" class="toparea"></div>
   <div class="sum2">
@@ -460,8 +460,9 @@ function renderSum(){
       <div class="row mt2"><button class="btn pri" id="pack" type="button" ${toPack.length?'':'disabled'}>จัดเก็บ</button><span class="muted">รอจัดเก็บ <b class="num">${toPack.length}</b> รายการ</span></div></div>
     <div class="panel"><h3 style="font-size:16px">สรุปการบริการ ตั้งแต่ – วันที่</h3>
       <div class="row mt2"><input class="in" type="date" id="rgA" value="${rangeA}" style="flex:1;min-width:140px" aria-label="ตั้งแต่"><span>ถึง</span><input class="in" type="date" id="rgB" value="${rangeB}" style="flex:1;min-width:140px" aria-label="ถึงวันที่"></div>
-      <div class="rad mt2"><label><input type="radio" name="rgm">กำหนดให้ตรงกับรอบบัญชี statement</label><label><input type="radio" name="rgm" checked>ตามวันที่</label></div>
+      <div class="rad mt2"><label><input type="radio" name="rgm" id="rgS" ${rgMode==='s'?'checked':''}>กำหนดให้ตรงกับรอบบัญชี statement (รายเดือน)</label><label><input type="radio" name="rgm" id="rgD" ${rgMode==='d'?'checked':''}>ตามวันที่</label></div>
       <div id="rgOut" class="mt2"></div>
+      <div class="row mt2"><button class="btn pri" id="rgShow" type="button">แสดงรายงาน</button><button class="btn" id="rgPrint" type="button">พิมพ์</button></div>
       <div class="rsx mt"><span class="lb">รับ</span><input class="in" readonly value="${recv?esc(recv.name)+' · เอกสารตอบรับ':''}" placeholder="ยังไม่มีเอกสารตอบรับ" aria-label="เอกสารที่รับ"><button class="btn pri" id="bRecv" type="button" ${recv?'':'disabled'}>รับ</button></div>
       <div class="rsx mt2"><span class="lb">ส่ง</span><input class="in" readonly value="${outP.map(p=>esc(p.name)+' ('+p.ids.length+')').join(', ')}" placeholder="ยังไม่มีชุดรอส่ง" aria-label="ชุดรอส่ง"><button class="btn" id="bOut" type="button" ${outP.length?'':'disabled'}>ส่ง</button></div></div>
   </div>
@@ -476,9 +477,16 @@ function renderSum(){
   if($('#showN'))$('#showN').onchange=e=>{sumShowN=e.target.checked;renderSum()};
   $$('[data-e]').forEach(b=>b.onclick=e=>{e.stopPropagation();openRec(b.dataset.e)});
   $$('#sheet tbody tr[data-id]').forEach(tr=>tr.ondblclick=()=>{const b=$('[data-e]',tr);if(!b.disabled)openRec(tr.dataset.id)});
-  const rg=()=>{const a=$('#rgA').value,b=$('#rgB').value;const rs=S.recs.filter(r=>r.date>=a&&r.date<=b);let t=0;rs.forEach(r=>t+=claimOf(r).total);
-    $('#rgOut').innerHTML=`<table class="g"><tr><th>จำนวนบริการ</th><td class="n num">${rs.length} ราย</td></tr><tr><th>ผ่านแล้ว</th><td class="n num">${rs.filter(r=>r.st==='pass').length} ราย</td></tr><tr><th>ยอดเบิกโดยประมาณ</th><td class="n num">${money(t)} บาท</td></tr></table>`};
-  $('#rgA').onchange=rg;$('#rgB').onchange=rg;rg();
+  const rg=()=>{const a=$('#rgA').value,b=$('#rgB').value;const R=repData(a,b);
+    $('#rgOut').innerHTML=a>b?'<div class="bad">วันที่เริ่มต้องไม่เกินวันที่สิ้นสุด</div>':`<table class="g"><tr><th>จำนวนบริการ</th><td class="n num">${R.rs.length} ครั้ง (${R.pts} ราย)</td></tr>
+      <tr><th>ส่งแล้ว ผ่าน</th><td class="n num">${R.st.pass} ครั้ง</td></tr><tr><th>ต้องแก้ไข</th><td class="n num">${R.st.fix} ครั้ง</td></tr>
+      <tr><th>ยอดเบิกรวม</th><td class="n num"><b>${money(R.tot.total)}</b> บาท</td></tr></table>`};
+  const stm=()=>{const b=$('#rgB').value||TODAY;const [y,m]=b.split('-').map(Number);const e=iso(new Date(y,m,0));$('#rgA').value=b.slice(0,8)+'01';$('#rgB').value=e>TODAY?TODAY:e;rg()};
+  $('#rgS').onchange=stm;$('#rgD').onchange=rg;
+  $('#rgA').onchange=()=>{$('#rgD').checked=true;rg()};$('#rgB').onchange=()=>{if($('#rgS').checked)stm();else rg()};rg();
+  $('#rgShow').onclick=()=>serviceReport($('#rgA').value,$('#rgB').value,$('#rgS').checked);
+  $('#rgPrint').onclick=()=>serviceReport($('#rgA').value,$('#rgB').value,$('#rgS').checked,true);
+
   $('#bOut').onclick=()=>go('hd/xfer');
   $('#bRecv').onclick=async()=>{const p=S.pkgs.find(p=>p.st==='recv');if(!p)return;checkPkg(p);save();renderSum();await showResult(p)};
   $('#pack').onclick=async()=>{
@@ -491,6 +499,46 @@ function renderSum(){
   };
   $('#openDoc').onclick=()=>{const pk=S.pkgs.filter(p=>p.result&&p.ids.some(id=>S.recs.find(r=>r.id===id)?.date===selDay)).pop();
     pk?showResult(pk):info('เปิดเอกสาร','ยังไม่มีเอกสารตอบรับของวันนี้')};
+}
+
+/* ----- รายงานสรุปยอดการบริการ (ตามช่วงวันที่ หรือรอบบัญชีรายเดือน) ----- */
+function repData(a,b){
+  const rs=S.recs.filter(r=>r.date>=a&&r.date<=b).sort((x,y)=>x.date.localeCompare(y.date)||(x.tS||'').localeCompare(y.tS||''));
+  const z=()=>({n:0,hd:0,esa:0,lab:0,total:0,inj:0});const by={C:z(),S:z(),U:z(),X:z()},tot=z(),day={};
+  const st={draft:0,ready:0,wait:0,pass:0,fix:0};
+  rs.forEach(r=>{const c=claimOf(r),k=by[r.right]?r.right:'X',inj=(r.drugs||[]).reduce((t,d)=>t+(num(d.q)||0),0);
+    [by[k],tot].forEach(o=>{o.n++;o.hd+=c.hd;o.esa+=c.esa;o.lab+=c.lab;o.total+=c.total;o.inj+=inj});
+    const d=day[r.date]=day[r.date]||{n:0,C:0,S:0,U:0,X:0,total:0};d.n++;d[k]++;d.total+=c.total;
+    const s=r.st;st[s==='packed'||s==='resend'?'ready':s in st?s:'draft']++});
+  return {rs,by,tot,day,st,pts:new Set(rs.map(r=>r.pi)).size};
+}
+async function serviceReport(a,b,stm,printNow){
+  if(!a||!b||a>b){await info('ช่วงวันที่ไม่ถูกต้อง','เลือกวันที่เริ่มและวันที่สิ้นสุด โดยวันที่เริ่มต้องไม่เกินวันที่สิ้นสุด');return}
+  const R=repData(a,b),m=v=>money(v),n=v=>Number(v).toLocaleString('th-TH');
+  const body=`<div class="repdoc">
+    <div class="rephd"><div><b style="font-size:18px">รายงานสรุปยอดการบริการ</b><br>หน่วยไตเทียม · รหัสหน่วยบริการ ${esc(S.hcode||'-')}</div>
+      <div style="text-align:right">${stm?'ตามรอบบัญชี statement':'ตามวันที่ให้บริการ'}<br><b>${th(a)} – ${th(b)}</b><br><span class="muted">พิมพ์ ${th(TODAY)} ${nowT()}</span></div></div>
+    ${R.rs.length?'':'<div class="bad mt">ไม่มีการบริการในช่วงวันที่นี้</div>'}
+    <h4>1. สรุปตามสิทธิ์</h4>
+    <table class="g"><thead><tr><th>สิทธิ์</th><th class="n">ครั้ง</th><th class="n">ฉีด ESA (เข็ม)</th><th class="n">ค่าฟอก</th><th class="n">ค่ายา</th><th class="n">เบิกเพิ่ม</th><th class="n">รวมเบิก</th></tr></thead><tbody>
+    ${['C','S','U','X'].map(k=>{const o=R.by[k];return `<tr><td>${rtTag(k)} ${RTN[k]}${FEE[k]&&FEE[k].fee!=null?'':' <span class="muted">(ยังไม่ตั้งอัตรา)</span>'}</td><td class="n num">${n(o.n)}</td><td class="n num">${n(o.inj)}</td><td class="n num">${m(o.hd)}</td><td class="n num">${m(o.esa)}</td><td class="n num">${m(o.lab)}</td><td class="n num"><b>${m(o.total)}</b></td></tr>`}).join('')}
+    </tbody><tfoot><tr><th>รวม</th><th class="n num">${n(R.tot.n)}</th><th class="n num">${n(R.tot.inj)}</th><th class="n num">${m(R.tot.hd)}</th><th class="n num">${m(R.tot.esa)}</th><th class="n num">${m(R.tot.lab)}</th><th class="n num">${m(R.tot.total)}</th></tr></tfoot></table>
+    <h4>2. สถานะการเบิก</h4>
+    <table class="g"><thead><tr><th class="n">ยังไม่ส่ง</th><th class="n">รอส่ง</th><th class="n">รอตอบรับ</th><th class="n">ผ่าน</th><th class="n">ต้องแก้ไข</th><th class="n">ผู้ป่วย (ราย)</th></tr></thead>
+    <tbody><tr><td class="n num">${R.st.draft}</td><td class="n num">${R.st.ready}</td><td class="n num">${R.st.wait}</td><td class="n num">${R.st.pass}</td><td class="n num">${R.st.fix}</td><td class="n num">${R.pts}</td></tr></tbody></table>
+    <h4>3. สรุปรายวัน</h4>
+    <table class="g"><thead><tr><th>วันที่</th><th class="n">ครั้ง</th><th class="n">C</th><th class="n">S</th><th class="n">U</th><th class="n">X</th><th class="n">รวมเบิก</th></tr></thead><tbody>
+    ${Object.keys(R.day).sort().map(d=>{const o=R.day[d];return `<tr><td class="num">${th(d)}</td><td class="n num">${o.n}</td><td class="n num">${o.C}</td><td class="n num">${o.S}</td><td class="n num">${o.U}</td><td class="n num">${o.X}</td><td class="n num">${m(o.total)}</td></tr>`}).join('')||'<tr><td colspan="7" class="c muted">ไม่มี</td></tr>'}
+    </tbody></table>
+    <h4>4. รายการบริการ</h4>
+    <table class="g repl"><thead><tr><th class="c">#</th><th>วันที่</th><th>HN</th><th>ชื่อ - สกุล</th><th class="c">เตียง</th><th class="c">เวลา</th><th class="c">สิทธิ์</th><th class="n">ค่าฟอก</th><th class="n">ค่ายา</th><th class="n">รวมเบิก</th><th>สถานะ</th><th>เลขรับ</th></tr></thead><tbody>
+    ${R.rs.map((r,i)=>{const p=pt(r.pi),c=claimOf(r);return `<tr><td class="c num">${i+1}</td><td class="num">${thS(r.date)}</td><td class="num">${p.hn}</td><td>${esc(p.name)}</td><td class="c num">${pad(r.u+1)}</td><td class="c num">${r.tS||''}–${r.tE||''}</td><td class="c">${r.right}</td><td class="n num">${m(c.hd)}</td><td class="n num">${m(c.esa)}</td><td class="n num">${m(c.total)}</td><td>${STN[r.st]||r.st}</td><td class="num">${r.recNo||''}</td></tr>`}).join('')||'<tr><td colspan="12" class="c muted">ไม่มี</td></tr>'}
+    </tbody></table>
+    <div class="repsign"><div>ผู้จัดทำ ........................................<br>วันที่ ............/............/............</div><div>ผู้ตรวจสอบ ........................................<br>วันที่ ............/............/............</div></div>
+  </div>`;
+  const doPrint=()=>{document.body.classList.add('printrep');setTimeout(()=>{print();document.body.classList.remove('printrep')},50)};
+  await ask({title:'รายงานสรุปยอดการบริการ',cls:'wide rep',body,onOpen:()=>{if(printNow)doPrint()},
+    buttons:[{label:'ปิด',value:true,cancel:true},{label:'พิมพ์',cls:'pri',value:false,check:()=>{doPrint();return false}}]});
 }
 
 /* ----- การรับส่งข้อมูล ----- */

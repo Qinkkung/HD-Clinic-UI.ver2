@@ -515,3 +515,25 @@ main.wrap:has(.wbar){padding-bottom:0}
 /*b143 ผู้ป่วยส่งต่อไม่มีกล่อง สกส., ช่องจำนวนเริ่มกรอกจากซ้าย */
 .reg.one{grid-template-columns:minmax(0,1fr)}
 .step .in{text-align:left}
+
+/*b145 รายงานสรุปยอดการบริการ */
+.repdoc h4{font-size:15px;margin:14px 0 6px}
+.repdoc table.g{width:100%}
+.repdoc table.g tr{cursor:default}
+.rephd{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:2px solid #222;padding-bottom:8px}
+.repsign{display:flex;justify-content:space-around;gap:20px;margin-top:28px;line-height:2.2;flex-wrap:wrap}
+@media print{
+  body.printrep>*:not(.ov){display:none!important}
+  body.printrep .ov{position:static;background:none;padding:0;display:block}
+  body.printrep .ov:not(:has(.rep)){display:none!important}
+  body.printrep .dlg.rep{box-shadow:none;border:0;width:100%;max-height:none;height:auto;overflow:visible}
+  body.printrep .dlg.rep .dh,body.printrep .dlg.rep .ft{display:none}
+  body.printrep .repdoc .muted{display:inline!important}
+  body.printrep .repdoc table.g{font-size:11px}
+  body.printrep .repdoc table.g th,body.printrep .repdoc table.g td{padding:2px 4px;height:auto}
+  body.printrep .repdoc table.g thead{display:table-header-group}
+  body.printrep .repdoc tr{break-inside:avoid}
+}
+
+/*b145b พิมพ์รายงานพื้นขาว*/
+body.printrep,html:has(body.printrep){background:#fff!important}

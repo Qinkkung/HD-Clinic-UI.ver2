@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>คู่มือการใช้งาน ระบบหน่วยไตเทียม</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1F2933;--ink2:#52606D;--line:#C9D2DC;--pri:#2457A6;--head:#E3ECF6;--bg:#F4F6F9}
+*{box-sizing:border-box}
+body{margin:0;font-family:Sarabun,system-ui,sans-serif;font-size:17px;line-height:1.7;color:var(--ink);background:var(--bg)}
+header{background:var(--head);border-bottom:1px solid #B9CCE0;padding:18px 20px}
+header .in,main{max-width:980px;margin:0 auto}
+h1{font-size:26px;margin:0}
+header p{margin:4px 0 0;color:var(--ink2)}
+main{padding:20px}
+nav.toc{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin-bottom:24px}
+nav.toc ol{margin:6px 0 0;padding-left:22px;columns:2;column-gap:30px}
+nav.toc a{color:var(--pri);text-decoration:none}
+section{background:#fff;border:1px solid var(--line);border-radius:8px;padding:18px 22px;margin-bottom:22px}
+h2{font-size:21px;margin:0 0 8px;padding-bottom:6px;border-bottom:2px solid var(--head)}
+h3{font-size:18px;margin:18px 0 4px}
+ol.steps{padding-left:24px;margin:6px 0}
+ol.steps li{margin:4px 0}
+figure{margin:12px 0 4px}
+figure img{width:100%;border:1px solid var(--line);border-radius:6px;display:block}
+figure.phone{display:inline-block;width:min(300px,48%);vertical-align:top;margin-right:12px}
+figcaption{font-size:14px;color:var(--ink2);margin-top:4px}
+.b{display:inline-block;border:1px solid #9AA5B1;border-radius:6px;padding:0 8px;font-weight:600;background:#fff;font-size:15px;line-height:1.6}
+.b.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+.b.grn{background:#0E7C66;border-color:#0E7C66;color:#fff}
+.note{background:#FFF7DB;border:1px solid #EBCB6B;border-radius:6px;padding:8px 12px;margin:10px 0}
+.tip{background:#E8F3EC;border:1px solid #9CCBAE;border-radius:6px;padding:8px 12px;margin:10px 0}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:15px}
+th,td{border:1px solid #222;padding:4px 8px;text-align:left;vertical-align:top}
+th{background:#EEF2F6}
+.sw{display:inline-block;width:14px;height:14px;border:1px solid #888;vertical-align:-2px;margin-right:4px}
+@media print{
+  body{background:#fff;font-size:12pt}
+  header{background:none;border-bottom:2px solid #222}
+  nav.toc{break-after:page}
+  section{border:0;padding:0;break-inside:auto}
+  h2{break-after:avoid}
+  figure{break-inside:avoid}
+  @page{size:A4;margin:14mm}
+}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <h1>คู่มือการใช้งาน ระบบหน่วยไตเทียม</h1>
+  <p>สำหรับพยาบาลและเจ้าหน้าที่ที่บันทึกการฟอกเลือด ตั้งแต่รับผู้ป่วยจนส่งเบิก · ใช้ได้ทั้งคอมและมือถือ</p>
+</div></header>
+<main>
+<nav class="toc"><b>สารบัญ</b>
+<ol>
+  <li><a href="#s1">เมนูและการเข้าใช้งาน</a></li>
+  <li><a href="#s2">หน้าหลัก (ข้อมูลผู้ป่วย)</a></li>
+  <li><a href="#s3">ทะเบียน</a></li>
+  <li><a href="#s4">บันทึก HD: รับผู้ป่วยเข้าเตียง</a></li>
+  <li><a href="#s5">บันทึก HD: กรอกการฟอกและบันทึก</a></li>
+  <li><a href="#s6">อ่านบัตรประชาชน</a></li>
+  <li><a href="#s7">บันทึกรวม</a></li>
+  <li><a href="#s8">รายงานสรุปยอดการบริการ (พิมพ์ได้)</a></li>
+  <li><a href="#s9">การรับส่งข้อมูล (ส่งเบิก)</a></li>
+  <li><a href="#s10">สต็อก</a></li>
+  <li><a href="#s11">ระบบน้ำ</a></li>
+  <li><a href="#s12">เลิกงาน</a></li>
+</ol>
+<p style="margin:8px 0 0;font-size:14px;color:#52606D">รูปในคู่มือนี้ใช้ชื่อผู้ป่วยแบบกลางๆ (ผู้ป่วย 01, 02 …) เพื่อไม่ให้เห็นชื่อจริง</p>
+</nav>
+
+<section id="s1"><h2>1. เมนูและการเข้าใช้งาน</h2>
+<p>เปิดเว็บแล้วใช้ได้เลย ไม่ต้องเข้าสู่ระบบ ปุ่มเมนูอยู่ซ้ายบนเรียงตามโปรแกรมเดิม</p>
+<p><span class="b">หน้าหลัก</span> <span class="b">ทะเบียน</span> <span class="b">บันทึก HD</span> <span class="b">สต็อก</span> <span class="b">ระบบน้ำ</span> <span class="b" style="color:#B93B2E;border-color:#B93B2E">เลิกงาน</span></p>
+<p>แถบบนขวามี <span class="b grn">อ่านบัตร</span> <span class="b pri">เลือกผู้ป่วย</span> และวันเวลาปัจจุบัน ปุ่ม <span class="b">config</span> ซ้ายบนใช้ตั้งรหัสหน่วยบริการ (HCode)</p>
+<div class="tip">ในมือถือ ระบบจะเปิดที่หน้าสต็อกก่อน เพราะงานในมือถือคือสต็อกกับระบบน้ำ ส่วนงานบันทึกการฟอกใช้บนคอม</div>
+</section>
+
+<section id="s2"><h2>2. หน้าหลัก (ข้อมูลผู้ป่วย)</h2>
+<p>เปิดโปรแกรมมาครั้งแรก หน้าหลักจะว่าง เมื่อเลือกผู้ป่วยแล้วจะแสดงข้อมูลของคนนั้น HN จะขึ้นที่มุมซ้ายบน</p>
+<ol class="steps">
+  <li>กด <span class="b pri">เลือกผู้ป่วย</span> แล้วกดชื่อ หรือไปที่ <span class="b">ทะเบียน</span> แล้วกดชื่อ</li>
+  <li>แก้ข้อมูลในแท็บ ข้อมูลผู้ป่วย/การวินิจฉัย หรือ การรักษาและส่งต่อ ช่องที่มี <b style="color:#B93B2E">*</b> ต้องกรอก</li>
+  <li>กด บันทึก/ปรับปรุง ด้านล่าง</li>
+</ol>
+<figure><img src="manual/01-home.jpg" alt="หน้าหลัก ข้อมูลผู้ป่วย"><figcaption>รูป 1 หน้าหลัก: ข้อมูลผู้ป่วย การรักษาทดแทนไต และโรคร่วม</figcaption></figure>
+</section>
+
+<section id="s3"><h2>3. ทะเบียน</h2>
+<p>รายชื่อผู้ป่วยทั้งหมดของหน่วย รวมคนที่เคยฟอกแล้วย้ายไป ค้นหาด้วยชื่อหรือ HN และกรองตามสิทธิ์ได้</p>
+<ul>
+  <li>แท็บ <b>ทะเบียน</b>: กดชื่อเพื่อเปิดข้อมูลที่หน้าหลัก ด้านขวามีปุ่ม <b>ตรวจ สกส.</b> ต้องกดทุก 15 วัน คนไข้ที่รับใหม่จึงจะเข้าฐานข้อมูลกลาง</li>
+  <li>แท็บ <b>ผู้ป่วยส่งต่อ</b>: คนไข้ที่จำหน่าย/ส่งต่อไปแล้ว ถ้ารับกลับหรือรับผู้ป่วยส่งต่อ กด <b>รับเข้ารักษา</b></li>
+</ul>
+<figure><img src="manual/02-reg.jpg" alt="หน้าทะเบียน"><figcaption>รูป 2 หน้าทะเบียน</figcaption></figure>
+</section>
+
+<section id="s4"><h2>4. บันทึก HD: รับผู้ป่วยเข้าเตียง</h2>
+<p>หน้า <b>การรักษา HD ปัจจุบัน</b> คือตารางเตียง สีพื้นคอลัมน์ตามโปรแกรมเดิม:
+<span class="sw" style="background:#E3F2B3"></span>รับ <span class="sw" style="background:#C8EBD3"></span>จำหน่าย <span class="sw" style="background:#F3C0BE"></span>ค่า HD</p>
+<figure><img src="manual/03-hd.jpg" alt="ตารางเตียง"><figcaption>รูป 3 ตารางเตียง: ผู้ป่วยที่รับไว้วันนี้ ด้านล่างขวาสรุปจำนวน</figcaption></figure>
+<ol class="steps">
+  <li>กด <span class="b pri">เลือกผู้ป่วย</span> ตารางรายชื่อจะแทรกขึ้นด้านบน</li>
+  <li>พิมพ์ชื่อหรือ HN ในช่องค้นหา หรือกรองตามสิทธิ์และฟอกล่าสุด</li>
+  <li>กดชื่อ แล้วกด <span class="b pri">รับผู้ป่วย</span> ชื่อจะลงเตียงว่างถัดไป</li>
+</ol>
+<figure><img src="manual/04-pick.jpg" alt="เลือกผู้ป่วย"><figcaption>รูป 4 เลือกผู้ป่วย: แถวสีส้มคือคนที่เลือกอยู่</figcaption></figure>
+</section>
+
+<section id="s5"><h2>5. บันทึก HD: กรอกการฟอกและบันทึก</h2>
+<p>กดปุ่ม <span class="b">&gt;</span> หน้าแถวของผู้ป่วย ฟอร์มจะเปิดเหนือตาราง กรอกตามใบ hemo sheet ของพยาบาล</p>
+<figure><img src="manual/05-form.jpg" alt="ฟอร์มการฟอก"><figcaption>รูป 5 ฟอร์มการฟอก</figcaption></figure>
+<table>
+<tr><th style="width:26%">ส่วน</th><th>วิธีกรอก</th></tr>
+<tr><td>ปุ่ม <b>รับ</b></td><td>ใส่เวลาปัจจุบันให้ แล้วไปช่องน้ำหนัก กรอก น้ำหนักก่อนฟอก BP s / BP d</td></tr>
+<tr><td>ปุ่ม <b>จำหน่าย</b></td><td>พาไปที่ช่องเวลา <b>ให้พิมพ์เวลาเองตามเอกสาร</b> แล้วกรอกน้ำหนักหลังฟอกและความดัน</td></tr>
+<tr><td>ช่องเวลา</td><td>พิมพ์แค่ตัวเลข เช่น 0630 ระบบใส่ : ให้ และกระโดดไปช่องถัดไป ถ้าฟอกไม่ครบ 4 ชม. จะขึ้นเตือนให้ใส่ Spec Cond (U unstable, I initial ฯลฯ)</td></tr>
+<tr><td>กล่องแดง <b>Hct</b></td><td>แสดง Hct ล่าสุด กด <b>ทำใหม่</b> เพื่อกรอกค่าใหม่ (เจาะทุกต้นเดือน)</td></tr>
+<tr><td><b>ใช้สิทธิ์ / บัญชี</b></td><td>กดเพื่อเปลี่ยนสิทธิ์ (C ข้าราชการ, S ประกันสังคม, U สปสช., X เงินสด/อื่นๆ) และบัญชี OPD</td></tr>
+<tr><td><b>HD</b> (สีเขียว)</td><td>เลือก <b>เบิก</b> หรือ <b>ไม่เบิก</b> ค่าฟอก ถ้าเบิกตัวเลขจะเป็นสีแดงหนา</td></tr>
+<tr><td><b>ESA / EPO</b></td><td>ถ้าฉีดยา กด <b>+ บวกยา</b> เลือกยา ใส่ 1 โดส ระบบบอกจำนวนครั้งที่ฉีดในสัปดาห์นี้ (ปกติ 2 ครั้ง/สัปดาห์)</td></tr>
+<tr><td>แท็บ <b>HD / VA / Other</b></td><td>membrane type, dialyzer type, new dialyzer, Bld Flow Rate, HD mode, Spec Cond และเส้นที่ใช้ฟอก (VA) Ultrafiltration คิดจากน้ำหนักให้</td></tr>
+</table>
+<h3>บันทึก</h3>
+<ol class="steps">
+  <li>ด้านขวาบนเลือก <b>ส่งได้</b> (กรอกครบแล้ว) หรือ <b>ยังไม่ส่ง</b> (ยังกรอกไม่เสร็จ)</li>
+  <li>กด <span class="b pri">บันทึก</span> จะมีกล่องสรุป เวลา ยอดเบิก และข้อความเรื่องอัตราเบิก</li>
+  <li>ตรวจแล้วกด <span class="b pri">บันทึก</span> หรือ <span class="b">กลับไปแก้ไข</span></li>
+</ol>
+<figure><img src="manual/06-save.jpg" alt="กล่องยืนยันบันทึก"><figcaption>รูป 6 กล่องยืนยันก่อนบันทึก ถ้ามีเวลาจำหน่ายแล้ว ชื่อจะย้ายไปที่บันทึกรวม</figcaption></figure>
+</section>
+
+<section id="s6"><h2>6. อ่านบัตรประชาชน</h2>
+<p>ผู้ป่วยสิทธิ์ข้าราชการต้องเสียบบัตรทุกครั้งที่มาฟอก ก่อนอ่านบัตร ชื่อจะเป็น<b>สีขาว</b> อ่านบัตรแล้วชื่อจะเป็น<b style="background:#C8EBD3;padding:0 4px">สีเขียว</b>ทุกหน้า</p>
+<ol class="steps">
+  <li>เสียบบัตรที่เครื่องอ่านบัตร แล้วกด <span class="b grn">อ่านบัตร</span> ที่แถบบนขวา</li>
+  <li>ระหว่างที่ยังไม่ได้ต่อเครื่องอ่านบัตร ระบบจะให้เลือกผู้ป่วยที่ถือบัตรแทน แล้วกด อ่านบัตร</li>
+  <li>ขึ้นกล่อง <b>อ่านบัตรสำเร็จ</b> พร้อม HN ชื่อ และสิทธิ์ กด ตกลง</li>
+</ol>
+<figure><img src="manual/07a-card0.jpg" alt="เลือกผู้ป่วยที่ถือบัตร"><figcaption>รูป 7 กดอ่านบัตร</figcaption></figure>
+<figure><img src="manual/07b-cardafter.jpg" alt="ชื่อเป็นสีเขียวหลังอ่านบัตร"><figcaption>รูป 8 หลังอ่านบัตร ชื่อผู้ป่วยสิทธิ์ข้าราชการในเตียง 01 เป็นสีเขียว</figcaption></figure>
+</section>
+
+<section id="s7"><h2>7. บันทึกรวม</h2>
+<p>รวมรายการที่จำหน่ายแล้ว ตารางซ้ายบน <b>ข้อมูลบริการสรุปรายวัน</b> กดวันที่เพื่อดูรายชื่อของวันนั้นในตารางล่าง รายชื่อจะขึ้นเฉพาะคนที่ <b>ส่งได้</b> ถ้าอยากเห็นคนที่ยังไม่ส่ง ให้ติ๊ก แสดงที่ยังไม่ส่งด้วย</p>
+<figure><img src="manual/08-sum.jpg" alt="บันทึกรวม"><figcaption>รูป 9 บันทึกรวม</figcaption></figure>
+<table>
+<tr><th style="width:26%">สี</th><th>ความหมาย</th></tr>
+<tr><td><span class="sw" style="background:#D9D9D9"></span>เทา</td><td>ส่งข้อมูลไปแล้ว รอตอบรับ</td></tr>
+<tr><td><span class="sw" style="background:#F6D365"></span>เหลือง</td><td>ต้องแก้ไข (ไม่ผ่าน) กด <b>E</b> หน้าแถวเพื่อแก้ แล้วบันทึกเหมือนเดิม</td></tr>
+<tr><td><span class="sw" style="background:#E2553F"></span>แดง</td><td>แก้แล้ว รอจัดเก็บและส่งอีกรอบ</td></tr>
+<tr><td><span class="sw" style="background:#fff"></span>ไม่มีสี</td><td>ผ่านแล้ว มีเลขรับ</td></tr>
+<tr><td><span class="sw" style="background:#C8EBD3"></span>ชื่อสีเขียว</td><td>ข้าราชการ อ่านบัตรแล้ว</td></tr>
+</table>
+<p>เมื่อพร้อมส่งเบิก กด <span class="b pri">จัดเก็บ</span> ระบบรวมรายการที่รอส่งเป็น 1 ชุด ชุดนั้นจะไปอยู่ในช่อง <b>ส่ง</b> กด <b>ส่ง</b> เพื่อไปหน้าการรับส่งข้อมูล</p>
+</section>
+
+<section id="s8"><h2>8. รายงานสรุปยอดการบริการ (พิมพ์ได้)</h2>
+<p>อยู่ในกล่องขวาของหน้าบันทึกรวม ใช้สรุปจำนวนการฟอกและยอดเบิก เพื่อพิมพ์ส่งหัวหน้าหรือฝ่ายการเงิน</p>
+<ol class="steps">
+  <li>เลือกช่วงวันที่ หรือเลือก <b>กำหนดให้ตรงกับรอบบัญชี statement (รายเดือน)</b> ระบบจะตั้งวันที่ 1 ถึงสิ้นเดือนให้</li>
+  <li>ในกล่องจะสรุปทันที: จำนวนบริการ ผ่านแล้ว ต้องแก้ไข และยอดเบิกรวม</li>
+  <li>กด <span class="b pri">แสดงรายงาน</span> เพื่อดูรายงานเต็ม หรือ <span class="b">พิมพ์</span> เพื่อพิมพ์ทันที</li>
+  <li>ในหน้าต่างพิมพ์ เลือกเครื่องพิมพ์ หรือเลือก <b>บันทึกเป็น PDF</b> เพื่อส่งไฟล์ทางไลน์หรืออีเมล</li>
+</ol>
+<figure><img src="manual/09-report.jpg" alt="รายงานสรุปยอดการบริการ"><figcaption>รูป 10 รายงานสรุปยอดการบริการ</figcaption></figure>
+<p>รายงานมี 4 ส่วน:</p>
+<ol>
+  <li>สรุปตามสิทธิ์: จำนวนครั้ง จำนวนเข็ม ESA ค่าฟอก ค่ายา เบิกเพิ่ม รวมเบิก</li>
+  <li>สถานะการเบิก: ยังไม่ส่ง รอส่ง รอตอบรับ ผ่าน ต้องแก้ไข และจำนวนผู้ป่วย</li>
+  <li>สรุปรายวัน</li>
+  <li>รายการบริการทุกครั้ง</li>
+</ol>
+<p>ท้ายรายงานมีช่องลงชื่อผู้จัดทำและผู้ตรวจสอบ กระดาษพิมพ์เป็น A4 แนวนอน ถ้ายาวเกิน 1 หน้า หัวตารางจะพิมพ์ซ้ำทุกหน้า</p>
+<div class="note">สิทธิ์ที่ยังไม่ได้ตั้งอัตราเบิก (เช่น เงินสด/อื่นๆ) จะขึ้นว่า "ยังไม่ตั้งอัตรา" และยอดเป็น 0</div>
+</section>
+
+<section id="s9"><h2>9. การรับส่งข้อมูล (ส่งเบิก)</h2>
+<figure><img src="manual/10-xfer.jpg" alt="การรับส่งข้อมูล"><figcaption>รูป 11 การรับส่งข้อมูล</figcaption></figure>
+<ol class="steps">
+  <li><b>เอกสารรอส่ง</b>: กด <span class="b pri">ส่งข้อมูล</span> แล้วยืนยัน (กด Enter จะไม่ส่ง ต้องกดปุ่มเท่านั้น) รายการจะเป็นสีเทา รอตอบ</li>
+  <li>วันทำการถัดไป <b>ตอบรับเบื้องต้นแล้ว รอตอบรับรายวัน</b>: กด <span class="b">ดึงตอบรับรายวัน</span></li>
+  <li><b>เอกสารตอบรับรายวันพร้อมใช้งาน</b>: กด <span class="b pri">ตรวจรับ</span> ระบบพาไปหน้าบันทึกรวม</li>
+  <li>ที่บันทึกรวม ช่อง <b>รับ</b> กด <span class="b pri">รับ</span> จะเห็นเอกสารตอบรับ: ผ่านกี่รายการ ไม่ผ่านกี่รายการ และสาเหตุ พิมพ์ได้</li>
+  <li>รายการที่ไม่ผ่านเป็นสีเหลือง กด <b>E</b> แก้ แล้ว จัดเก็บ และส่งใหม่</li>
+</ol>
+<div class="note">ส่วนที่ต่อกับ สกส. (ส่งข้อมูล ดึงตอบรับ) ยังรอผู้พัฒนาเชื่อมต่อระบบจริง</div>
+</section>
+
+<section id="s10"><h2>10. สต็อก</h2>
+<p>ใช้ได้ทั้งมือถือและคอม แสดงยอดคงเหลือ จุดสั่งซื้อ และล็อตที่ต้องใช้ก่อน รายการที่ใกล้หมดมีแถบแดงด้านซ้าย</p>
+<figure class="phone"><img src="manual/11-stock.jpg" alt="สต็อกบนมือถือ"><figcaption>รูป 12 สต็อกบนมือถือ</figcaption></figure>
+<figure class="phone"><img src="manual/12-stockin.jpg" alt="รับของเข้า"><figcaption>รูป 13 รับของเข้า</figcaption></figure>
+<ul>
+  <li><span class="b">รับของเข้า</span>: เลือกรายการ จำนวน ล็อต วันหมดอายุ และผู้ทำรายการ แล้วบันทึก</li>
+  <li><span class="b">เบิกออก</span>: เลือกรายการและจำนวน (เบิกเกินยอดที่มีไม่ได้)</li>
+  <li><span class="b pri">นับสต็อก</span>: กรอกยอดที่นับได้จริง ระบบปรับยอดให้</li>
+  <li>ยา ESA ที่บวกในฟอร์มการฟอก จะตัดสต็อกให้เองตอนบันทึก</li>
+  <li><b>ความเคลื่อนไหวล่าสุด</b> ด้านล่าง: ประวัติว่าใครรับ/เบิก/นับ เมื่อไร จากมือถือหรือคอม ใช้ย้อนดูเมื่อยอดไม่ตรง</li>
+</ul>
+</section>
+
+<section id="s11"><h2>11. ระบบน้ำ</h2>
+<p>ต้องตรวจ<b>ทุกวัน</b> ตามแบบบันทึก PRETREATMENT ใช้มือถือกรอกที่หน้าเครื่องได้</p>
+<figure class="phone"><img src="manual/13-wpick.jpg" alt="เลือกวันที่ตรวจ"><figcaption>รูป 14 เลือกวันที่ตรวจก่อน</figcaption></figure>
+<figure class="phone"><img src="manual/14-wday.jpg" alt="กรอกบันทึกประจำวัน"><figcaption>รูป 15 กรอกบันทึกประจำวัน</figcaption></figure>
+<ol class="steps">
+  <li>เลือกวันที่ตรวจก่อน กด <span class="b pri">วันนี้</span> หรือกดวันที่ยังไม่ได้ตรวจในกล่องแดง เพื่อกรอกย้อนหลัง</li>
+  <li>เลือก <b>ผู้ตรวจสอบ</b> จากรายชื่อ ถ้าไม่มีชื่อ เลือก "+ เพิ่มชื่อใหม่…"</li>
+  <li>กรอกตัวเลข หรือกด ปกติ/ไม่ปกติ, ตรง/ไม่ตรง ระดับเกลือในถังกด ✓ ตรวจแล้ว</li>
+  <li>% Recovery และ % Salt Rejection คิดให้เอง เมื่อกรอก QP, QC และ CD1, CD2 ครบ</li>
+  <li>ค่าที่นอกเกณฑ์จะเป็นสีแดง</li>
+  <li>กด <span class="b pri">ส่งไปที่คอม</span> ถ้ามีค่านอกเกณฑ์ ระบบจะแสดงรายการให้ตรวจก่อน</li>
+</ol>
+<figure><img src="manual/16-wdesk.jpg" alt="ระบบน้ำบนคอม"><figcaption>รูป 16 บนคอม รายการแบ่งเป็น 2 คอลัมน์</figcaption></figure>
+<h3>ตารางรายเดือน</h3>
+<p>หน้าตาเหมือนแบบบันทึกกระดาษ เลขวัน<span class="sw" style="background:#DFF0D8"></span>เขียว = ตรวจแล้ว, <span class="sw" style="background:#F6C9C3"></span>แดง = ยังไม่ตรวจ <b>กดเลขวันหรือช่องไหนก็ได้เพื่อเปิดแก้วันนั้น</b> กด <span class="b">พิมพ์</span> เพื่อพิมพ์ทั้งเดือน</p>
+<figure><img src="manual/15-wmon.jpg" alt="ตารางรายเดือนระบบน้ำ"><figcaption>รูป 17 ตารางรายเดือน</figcaption></figure>
+</section>
+
+<section id="s12"><h2>12. เลิกงาน</h2>
+<p>กด <span class="b" style="color:#B93B2E;border-color:#B93B2E">เลิกงาน</span> ระบบจะสรุปงานที่ค้าง เช่น ผู้ป่วยที่ยังไม่จำหน่าย รายการที่รอจัดเก็บ หรือรายการที่ต้องแก้ไข แล้วกลับหน้าหลัก</p>
+<div class="tip">ข้อมูลเก็บในเครื่องที่ใช้อยู่ ถ้าใช้หลายเครื่อง ต้องรอผู้พัฒนาต่อฐานข้อมูลกลางก่อน ข้อมูลจึงจะตรงกันทุกเครื่อง</div>
+</section>
+</main>
+</body>
+</html>
