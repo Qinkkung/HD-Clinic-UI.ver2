@@ -1,0 +1,462 @@
+/* HD Clinic ชุดใหม่: หน้าตาทางการ อ่านง่าย ตามผังโปรแกรมเดิม HD 2.6.0
+   ขนาดกลางทุกหน้า: ปุ่ม/ช่องกรอกสูง 40px โค้ง 6px ตัวอักษร 15px */
+@import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap');
+
+:root{
+  --bg:#EDF1F5; --panel:#FFFFFF; --line:#C3CCD6; --line2:#DCE2E9;
+  --ink:#1D2935; --ink2:#4A5866; --head:#DDE9F5; --headInk:#183A5E;
+  --pri:#1F5FA8; --priD:#174C88; --danger:#B93B2E;
+  --h:40px; --r:6px; --fs:15px;
+  /* สีที่มีความหมายจากโปรแกรมเดิม (ห้ามเปลี่ยน) */
+  --cTime:#FFFFFF; --cSel:#CFE0F7;
+  --cAdm:#DDF2A6;  /* รับ: เขียวอมเหลือง */
+  --cDis:#BFEBCB;  /* จำหน่าย: เขียว */
+  --cHd:#F5BDB8;   /* ค่า HD: ชมพูแดง */
+  --tHD:#BDB6EA; --tVA:#F7D4AA; --tOT:#F3CAD6;   /* แท็บ HD / VA / Other */
+  --hctNo:#D7382A; --hctOk:#2E9550;
+  --sFix:#F6D46B;  /* ต้องแก้ไข: เหลือง */
+  --sRe:#E0573F;   /* แก้แล้ว รอส่ง: แดง */
+  --sWait:#D6D6D6; /* ส่งแล้ว รอตอบ: เทา */
+  --sumBox:#F6EB8E;
+  --gov:#C9EDC4;   /* ชื่อคนไข้สิทธิ์ข้าราชการ: เขียว */
+  --rC:#2F5FB3; --rS:#E07B22; --rU:#2E8B6E; --rX:#6B7682;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:400 var(--fs)/1.45 'Sarabun',system-ui,sans-serif;overflow-x:hidden}
+body.lock{overflow:hidden}
+.num,td.n,input.n{font-variant-numeric:tabular-nums}
+h1,h2,h3{margin:0;font-weight:700}
+button,input,select,textarea{font:inherit;color:inherit}
+
+/* ปุ่ม */
+.btn{height:var(--h);padding:0 16px;border-radius:var(--r);border:1px solid var(--line);background:#fff;font-weight:600;font-size:var(--fs);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;color:var(--ink)}
+.btn:hover{background:#F4F7FA}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--pri);outline-offset:1px}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+.btn.pri:hover{background:var(--priD)}
+.btn.red{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn.redo{color:var(--danger);border-color:var(--danger);background:#fff}
+.btn.sm{height:32px;padding:0 10px;font-size:14px}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.btn .k{font-weight:700}
+
+/* ช่องกรอก */
+.in,select.in{height:var(--h);border:1px solid var(--line);border-radius:var(--r);background:#fff;padding:0 10px;font-size:var(--fs);width:100%;min-width:0}
+.in.n{text-align:right}
+.in[readonly]{background:#F3F5F8}
+textarea.in{height:auto;min-height:72px;padding:8px 10px}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:14px;color:var(--ink2);font-weight:500;min-width:0}
+.unit{display:flex;align-items:center;gap:6px}
+.unit span{color:var(--ink2);font-size:14px;white-space:nowrap}
+.rad{display:flex;flex-wrap:wrap;gap:4px 14px}
+.rad label{display:inline-flex;align-items:center;gap:6px;min-height:32px;cursor:pointer}
+.rad input{width:18px;height:18px;margin:0;accent-color:var(--pri)}
+
+/* โครงหน้า */
+.top{background:var(--head);border-bottom:1px solid #B9CCE0}
+.top .row{max-width:1920px;margin:0 auto;padding:8px 20px;display:flex;align-items:center;gap:12px}
+.top .cfg{display:flex;align-items:center;gap:10px;min-width:0}
+.top .cfg small{color:var(--ink2);font-size:13px;line-height:1.25}
+.top .ttl{flex:1;text-align:center;color:var(--headInk);font-size:22px;font-weight:700;white-space:nowrap}
+.top .clock{border:1px solid #9FB7D0;background:#fff;border-radius:var(--r);padding:2px 10px;text-align:center;font-size:14px;line-height:1.3;color:var(--headInk)}
+.prog{max-width:1920px;margin:0 auto;padding:10px 20px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.prog .btn.on{background:var(--headInk);border-color:var(--headInk);color:#fff}
+.prog .sp{flex:1}
+.wrap{max-width:1920px;margin:0 auto;padding:10px 20px 24px}
+
+/* แท็บแบบแฟ้ม */
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{height:var(--h);border:1px solid transparent;border-bottom:0;background:transparent;padding:0 18px;border-radius:var(--r) var(--r) 0 0;font-weight:600;color:var(--ink2);cursor:pointer;white-space:nowrap;margin-bottom:-1px}
+.tabs button.on{background:var(--panel);border-color:var(--line);color:var(--ink)}
+.tabs button[disabled]{color:#9AA5B1;cursor:not-allowed}
+.sheet{background:var(--panel);border:1px solid var(--line);border-top:0;border-radius:0 0 var(--r) var(--r);padding:14px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+
+/* ตาราง */
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:#fff}
+table.g{border-collapse:collapse;width:100%;font-size:14px}
+table.g th,table.g td{border:1px solid var(--line2);padding:0 6px;height:32px;white-space:nowrap;text-align:left}
+table.g th{background:#F1F4F7;font-weight:600;color:var(--ink);position:sticky;top:0;z-index:1}
+table.g td.n,table.g th.n{text-align:right}
+table.g td.c,table.g th.c{text-align:center}
+table.g tr.sel td{background:var(--cSel)!important}
+table.g tbody tr{cursor:pointer}
+table.g tbody tr:hover td{filter:brightness(.97)}
+.empty{color:#8A96A3}
+
+/* ตารางเตียง */
+.beds th.gA,.beds td.gA{background:var(--cAdm)}
+.beds th.gD,.beds td.gD{background:var(--cDis)}
+.beds th.gH,.beds td.gH{background:var(--cHd)}
+.beds td.u{font-weight:700;text-align:center;width:40px}
+.beds td.go{width:34px;text-align:center;padding:0}
+.beds td.go button{width:28px;height:26px;border:1px solid var(--line);background:#fff;border-radius:4px;font-weight:700;cursor:pointer}
+.beds td.t{text-align:center;width:58px}
+.beds td.nm{min-width:170px}
+.bedfoot{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:10px}
+.sumbox{display:flex;gap:22px;background:var(--sumBox);border:1px solid #D9C94F;border-radius:var(--r);padding:6px 16px;font-weight:600;margin-left:auto}
+.sumbox b{font-size:17px;margin-left:6px}
+
+/* สถานะเบิก: สี + คำกำกับเสมอ */
+.st{display:inline-block;padding:1px 8px;border-radius:4px;font-size:13px;font-weight:600;border:1px solid rgba(0,0,0,.12);background:#fff}
+.st.fix{background:var(--sFix)} .st.resend{background:var(--sRe);color:#fff} .st.wait{background:var(--sWait)}
+.st.ready{background:#E4EEF9;color:var(--headInk)} .st.packed{background:#E4EEF9;color:var(--headInk)}
+tr.fix td{background:#FBEAA8} tr.resend td{background:#F3A898} tr.wait td{background:#E6E6E6}
+.rt{display:inline-block;min-width:22px;text-align:center;border-radius:4px;color:#fff;font-weight:700;padding:0 5px}
+.rt.C{background:var(--rC)} .rt.S{background:var(--rS)} .rt.U{background:var(--rU)} .rt.X{background:var(--rX)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--ink2);align-items:center}
+
+/* กล่องลอย */
+.ov{position:fixed;inset:0;background:rgba(20,32,46,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.ov.topal{align-items:flex-start;padding-top:56px}
+.dlg{background:#fff;border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.25);width:min(480px,100%);max-height:calc(100vh - 32px);overflow:auto;border:1px solid var(--line)}
+.dlg .dh{position:sticky;top:0;z-index:2;background:var(--head);padding:10px 16px;font-weight:700;color:var(--headInk);font-size:17px;border-bottom:1px solid #B9CCE0;border-radius:8px 8px 0 0}
+.dlg .bd{padding:16px}
+.dlg .ft{position:sticky;bottom:0;background:#fff;z-index:2;display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--line2);flex-wrap:wrap}
+.dlg.wide{width:min(1180px,100%)}
+.dlg.mid{width:min(860px,100%)}
+.warn{background:#FFF6D6;border:1px solid #E5C75A;border-radius:var(--r);padding:8px 12px;font-size:14px}
+.bad{background:#FDE7E3;border:1px solid #E69A8E;border-radius:var(--r);padding:8px 12px;font-size:14px;color:#7A1E12}
+.ok{background:#E3F4E8;border:1px solid #93CFA5;border-radius:var(--r);padding:8px 12px;font-size:14px}
+
+/* ฟอร์มการฟอก */
+.sx{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:14px}
+.sxhead{display:flex;gap:6px;align-items:stretch;flex-wrap:wrap}
+.sxhead .bed{background:#14325A;color:#fff;font-size:30px;font-weight:700;min-width:62px;display:flex;align-items:center;justify-content:center;border-radius:var(--r)}
+.sxhead .box{border:1px solid var(--line);border-radius:var(--r);padding:4px 10px;display:flex;flex-direction:column;justify-content:center;font-size:13px;color:var(--ink2);min-width:0}
+.sxhead .box b{font-size:17px;color:var(--ink)}
+.adm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-top:10px}
+.vt{display:grid;grid-template-columns:74px minmax(0,1.15fr) minmax(0,.8fr) minmax(0,.8fr) minmax(0,.62fr) minmax(0,.62fr);gap:6px;align-items:center}
+.vt .lb{font-size:13px;color:var(--ink2);font-weight:600}
+.vt .tag{height:var(--h);display:flex;align-items:center;justify-content:center;border-radius:var(--r);font-weight:700}
+.vt .tag.a{background:var(--cAdm)} .vt .tag.d{background:var(--cDis)}
+.hct{width:150px;border-radius:var(--r);color:#fff;padding:8px;text-align:center;display:flex;flex-direction:column;gap:6px;justify-content:center}
+.hct.no{background:var(--hctNo)} .hct.ok{background:var(--hctOk)}
+.hct b{font-size:15px;line-height:1.3}
+.hct .big{font-size:26px;font-weight:700}
+.hct .btn{height:32px;font-size:14px;color:var(--ink)}
+.ftabs{display:flex;gap:2px;margin-top:12px}
+.ftabs button{flex:1;height:38px;border:1px solid var(--line);border-bottom:0;border-radius:var(--r) var(--r) 0 0;font-weight:700;cursor:pointer;opacity:.75}
+.ftabs button.on{opacity:1}
+.ftabs .tHD{background:var(--tHD)} .ftabs .tVA{background:var(--tVA)} .ftabs .tOT{background:var(--tOT)}
+.fpane{border:1px solid var(--line);border-radius:0 0 var(--r) var(--r);padding:12px;display:none}
+.fpane.on{display:block}
+.fpane.tHD{background:#ECEAFA} .fpane.tVA{background:#FDF1E2} .fpane.tOT{background:#FCEEF2}
+.grp{background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.grp>.gh{background:#24485F;color:#fff;font-weight:600;padding:4px 10px;font-size:14px}
+.grp>.gb{padding:8px 10px}
+.grp.redf{border:2px solid #D9604F} .grp.redf>.gh{background:#F2C4BC;color:#8E2414}
+.grp.bluf{border:2px solid #4F86C6} .grp.bluf>.gh{background:#CFE0F5;color:#173F6E}
+.grp.orf>.gh{background:#EE9A4B;color:#fff}
+.hdg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.side{display:flex;flex-direction:column;gap:10px}
+.right{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
+.right .rbar{flex:1;min-width:180px;border-radius:var(--r);color:#fff;padding:6px 12px;display:flex;align-items:center;gap:10px;font-weight:600}
+.right .acc{border:1px solid var(--line);border-radius:var(--r);padding:6px 12px;display:flex;align-items:center;gap:6px;font-weight:600}
+.sendsel{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.money{border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.money .mh{display:flex;align-items:center;gap:8px;padding:6px 10px;font-weight:700}
+.money .mh .amt{margin-left:auto}
+.money .mb{padding:8px 10px;background:#fff;display:flex;flex-direction:column;gap:8px}
+.money.hd .mh{background:#CDEBC9} .money.esa .mh{background:#DCEFD9} .money.lab .mh{background:#F3C08E}
+.claimv{font-variant-numeric:tabular-nums}
+.claimv.on{color:#C0261A;font-weight:700}
+.drow{display:grid;grid-template-columns:minmax(0,1fr) 70px 90px auto;gap:6px;align-items:center}
+.lrow{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;gap:6px;align-items:center}
+.total{display:flex;justify-content:space-between;align-items:center;border:2px solid var(--ink);border-radius:var(--r);padding:8px 12px;font-weight:700;font-size:18px}
+.note4{margin-top:8px}
+
+/* บันทึกรวม */
+.sum2{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px}
+.daysum td{cursor:pointer}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+/* การรับส่งข้อมูล */
+.xf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:14px}
+.xbox{border:1px solid var(--line);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:8px}
+.xbox h3{font-size:16px}
+.xbox .path{font-size:13px;color:var(--ink2)}
+.xlist{border:1px solid var(--line2);border-radius:4px;min-height:44px;padding:6px 8px;font-size:14px;background:#FAFBFC}
+.log{border:1px solid var(--line);border-radius:var(--r);background:#FBFCF4;min-height:320px;padding:12px;font-size:14px;white-space:pre-wrap;font-variant-numeric:tabular-nums}
+
+/* ทะเบียน */
+.reg{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:14px}
+.ptf{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.ptf .s2{grid-column:span 2}
+.cm{display:grid;grid-template-columns:1fr 120px;gap:4px 10px;align-items:center;font-size:14px}
+
+/* สต็อก */
+.stk{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.sitem{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:10px 12px}
+.sitem .nm{font-weight:700}
+.sitem .meta{font-size:13px;color:var(--ink2)}
+.sitem .q{font-size:22px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.sitem.low{border-left:6px solid var(--danger)}
+.lowt{color:var(--danger);font-weight:700;font-size:13px}
+.step{display:flex;align-items:center;gap:6px}
+.step .btn{width:44px;padding:0;font-size:20px}
+.step .in{width:84px;text-align:center;font-size:18px;font-weight:700}
+.actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.actions .btn{height:52px}
+
+.hide{display:none!important}
+.mt{margin-top:12px} .mt2{margin-top:6px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.muted{color:var(--ink2);font-size:14px}
+.search{max-width:340px}
+
+@media (max-width:1180px){
+  .sx{grid-template-columns:1fr}
+  .xf,.sum2{grid-template-columns:1fr}
+}
+@media (max-width:900px){
+  .reg{grid-template-columns:1fr}
+  .ptf{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:767px){
+  .top .row{padding:8px 12px;flex-wrap:wrap}
+  .top .ttl{order:-1;flex-basis:100%;text-align:left;font-size:19px}
+  .top .cfg small{display:none}
+  .top .sp{flex:1}
+  .prog,.wrap{padding-left:12px;padding-right:12px}
+  .prog .btn{flex:1;padding:0 8px}
+  .prog .sp{display:none}
+  .sumbox{margin-left:0;width:100%;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .hdg{grid-template-columns:1fr}
+  .vt{grid-template-columns:62px minmax(0,1fr) minmax(0,1fr)}
+  .vt .lb.x{display:none}
+  .adm{grid-template-columns:1fr}
+  .hct{width:100%;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between}
+  .ov{padding:0}
+  .ov.topal{padding-top:0}
+  .dlg.wide,.dlg.mid{max-height:100vh;height:100%;border-radius:0}
+  .ptf{grid-template-columns:1fr}
+  .ptf .s2{grid-column:auto}
+  .sheet{padding:10px}
+  .tabs button{padding:0 12px}
+}
+@media (max-width:400px){
+  .actions{grid-template-columns:1fr 1fr}
+  .vt{grid-template-columns:56px minmax(0,1fr) minmax(0,1fr)}
+}
+
+/*home130 หน้าหลักตามโปรแกรมเดิม (ดูอย่างเดียว) ปุ่มซ้ายบน และชื่อ ขรก. สีเขียว */
+table.g td.gov{background:var(--gov)}
+.home .in:disabled{background:#EEF0F3;color:var(--ink);opacity:1;-webkit-text-fill-color:var(--ink)}
+.prog .btn.quit{color:var(--danger);border-color:var(--danger)}
+
+/*fit131 พอดีจอทุกเครื่อง: หัวและปุ่มอยู่กับที่ เลื่อนเฉพาะเนื้อหา ตารางเตียงยืดเต็มพื้นที่ */
+html,body{height:100%}
+body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+.top,.prog{flex:none}
+.top{width:100%}
+main.wrap{flex:1;min-height:0;width:100%;overflow:auto;overscroll-behavior:contain}
+main.fit{display:flex;flex-direction:column;overflow:hidden;padding-bottom:10px}
+main.fit .tabs{flex:none}
+main.fit .sheet{flex:1;min-height:0;display:flex;flex-direction:column}
+main.fit .tw{flex:1;min-height:0;overflow:auto}
+main.fit .bedfoot{flex:none}
+main.fit .bedhint{flex:none;margin:6px 0 0;font-size:13px}
+.beds tbody td{height:var(--rowH,32px)}
+.beds{min-width:100%}
+/* ตารางเตียงบีบให้พอดีความกว้างจอ */
+@media (max-width:1366px){
+  table.beds{font-size:13.5px}
+  table.beds th,table.beds td{padding:0 4px}
+  .beds td.nm{min-width:140px}
+}
+@media (max-width:1100px){
+  table.beds{font-size:12.5px}
+  table.beds th,table.beds td{padding:0 3px}
+  .beds td.nm{min-width:110px}
+  .beds td.t{width:46px}
+  main.fit .bedhint{display:none}
+}
+@media (max-width:767px){
+  main.fit{padding-bottom:6px}
+  .bedfoot{gap:8px;margin-top:6px}
+  .bedfoot .sumbox{padding:4px 10px;font-size:14px}
+}
+
+/*old132 ตำแหน่งตามโปรแกรมเดิม: เลือกผู้ป่วยและฟอร์มแทรกบนตารางเตียง, บันทึกรวมมีช่อง รับ/ส่ง, ทะเบียนตามคอลัมน์เดิม */
+.toparea{flex:none}
+.toparea:empty{display:none}
+main.fit .toparea{max-height:calc(100% - 170px);overflow:auto;margin-bottom:8px}
+.fpanel{border:2px solid #8FB0D3;border-radius:var(--r);background:#fff;padding:10px}
+.toparea{margin-bottom:10px}
+.pkf{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:flex-end}
+.pkg{display:flex;flex-direction:column;gap:2px;font-size:14px}
+.pkg .rad label{min-height:28px}
+.pkn{border:1px solid var(--line);border-radius:var(--r);padding:4px 12px;display:flex;gap:8px;align-items:center;font-size:14px}
+.pkn b{font-size:18px}
+.pkm{display:flex;gap:10px;align-items:flex-end;margin-top:8px}
+.pkm #ptw{max-height:min(34vh,300px);overflow:auto}
+.pkb{display:flex;flex-direction:column;gap:8px;width:120px}
+table.g tr.pk td{background:#F7B267!important}
+.sendsel .btn{height:36px}
+.rsx{display:grid;grid-template-columns:40px minmax(0,1fr) 80px;gap:6px;align-items:center}
+.rsx .lb{font-weight:700}
+.daytag{background:#DCE7F3;border:1px solid #AFC4DB;border-radius:4px;padding:4px 10px;font-weight:600;font-size:14px}
+tr.out td{color:#6B7682}
+.sksbox{align-self:start}
+.ptlow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:12px}
+.rrt{background:#F8DCDC;border:1px solid #E2AFAF;border-radius:var(--r);padding:10px}
+.cmbx{background:#EEF3FA;border:1px solid #B8CBE3;border-radius:var(--r);padding:10px}
+.rrh{display:flex;justify-content:space-between;align-items:flex-end;font-weight:700;font-size:14px;border-bottom:1px solid rgba(0,0,0,.15);padding-bottom:4px;margin-bottom:6px}
+.rrh small{font-weight:500}
+.rrr{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:8px;align-items:center;margin-top:6px;font-size:14px}
+.cmbx .cm{grid-template-columns:minmax(0,1fr) 110px}
+@media (max-width:900px){.ptlow{grid-template-columns:1fr}}
+@media (max-width:767px){
+  .pkm{flex-direction:column;align-items:stretch}
+  .pkb{flex-direction:row;width:auto}
+  .pkb .btn{flex:1}
+  main.fit .toparea{max-height:calc(100% - 120px)}
+}
+.prog{width:100%}
+.vt #fDel{width:100%;padding:0 4px;font-size:13px}
+.pkm{align-items:flex-start}
+.pkb{padding-top:26px}
+@media (max-width:767px){.pkb{padding-top:0}}
+
+/*home133 หน้าหลักตามจอเดิม: ข้อมูลบน / เส้นคั่น / ล่างซ้ายการรักษาทดแทนไต ล่างขวา Co-morbid */
+.home .sheet{border-top:1px solid var(--line)}
+.rq{color:#B93B2E;font-weight:700}
+.pt1{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px 20px}
+.pa{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;align-content:start}
+.pb{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-content:start}
+.pa .c2,.pb .c2{grid-column:span 2}.pa .c3,.pb .c3{grid-column:span 3}.pa .c4{grid-column:span 4}.pa .c6{grid-column:span 6}
+.hdbox{border-radius:var(--r);overflow:hidden;border:1px solid #C9C2E6}
+.hdr,.rfr{display:grid;gap:6px;align-items:end;padding:6px 8px}
+.hdr{background:#DCD8F3;grid-template-columns:56px repeat(2,minmax(0,1fr))}
+.rfr{background:#F8DDC6;grid-template-columns:56px repeat(4,minmax(0,1fr)) auto}
+.hdbox .bl{font-size:13px;font-weight:700;align-self:center}
+.hdbox label.f{font-size:13px}
+.upd{display:flex;flex-direction:column;gap:3px;font-size:14px;color:var(--ink2);font-weight:500;min-width:0}
+.upd .in{background:#EEF0F3}
+.pb div.f{display:flex;flex-direction:column;gap:3px;font-size:14px;color:var(--ink2);font-weight:500;min-width:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.ptline{border:0;border-top:2px solid #2B3440;margin:14px 0 12px}
+.ptlow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px}
+.lowl{display:flex;flex-direction:column;gap:8px;min-width:0}
+.rrt{background:#F8DCDC;border:1px solid #E2AFAF;border-radius:var(--r);padding:8px 10px}
+.rr3{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;margin-top:6px;font-size:14px}
+.rr3.rrh{margin-top:0;font-weight:700;color:#7A2E2E;border-bottom:1px solid rgba(0,0,0,.12);padding-bottom:4px}
+.rrt .rr3 span{color:#8A3434}
+.dmbox{background:#F1F2F4;border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.dmr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.dmr .in{width:90px}
+.saverow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.btn.ok{background:#8CCB9B;border-color:#6FB27F;color:#173D22}
+.outrow{display:flex;border:1px solid #C9A93A;border-radius:var(--r);overflow:hidden}
+.outrow button{flex:1;height:var(--h);border:0;background:#F6E79A;font:inherit;font-weight:700;cursor:pointer;color:#4A3A05}
+.outrow button+button{border-left:1px solid #C9A93A}
+.outrow button:hover{background:#F0DA70}
+.outrow button:disabled{opacity:.55;cursor:default}
+.cmbx{background:transparent;border:0;padding:0;min-width:0}
+.cmh{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:10px;align-items:end;margin-bottom:6px}
+.cmt{background:#AFB3DC;color:#1E2350;border-radius:4px;text-align:center;font-weight:700;padding:4px 8px;line-height:1.35}
+.cmt small{font-weight:600;font-size:13px}
+.cmh>span{background:#C9CCEB;border-radius:4px;text-align:center;font-weight:700;font-size:13px;padding:3px 0}
+.cmbx .cm{grid-template-columns:minmax(0,1fr) 120px;gap:4px 10px}
+.cmbx .cm>span{color:#2C3E8C}
+.cmbx .cm .in{height:32px}
+.cm .in.sm{display:inline-block;width:120px;height:28px;font-size:14px;padding:0 6px}
+.home [data-pp] .in:disabled,.home .outrow button:disabled{background:#EEF0F3}
+@media (max-width:1200px){.pt1{grid-template-columns:1fr}}
+@media (max-width:900px){.ptlow{grid-template-columns:1fr}.pb{grid-template-columns:repeat(2,minmax(0,1fr))}.hdbox.c3{grid-column:span 2}.rfr{grid-template-columns:56px repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){
+  .pa{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pa .c2,.pa .c3{grid-column:span 1}.pa .c4,.pa .c6{grid-column:span 2}
+  .pb{grid-template-columns:1fr}.pb .c2,.hdbox.c3{grid-column:auto}
+  .hdr,.rfr{grid-template-columns:1fr 1fr}.hdbox .bl{grid-column:span 2}
+  .rr3{grid-template-columns:1fr 1fr}.rr3>span:first-child{grid-column:span 2}.rr3.rrh>span:first-child{grid-column:span 2}
+  .cmh,.cmbx .cm{grid-template-columns:minmax(0,1fr) 96px}
+}
+/*home133b ย่อให้พอดีจอแบบโปรแกรมเดิม */
+.home{--h:34px}
+.home .sheet{padding:10px 14px}
+.home label.f,.home .upd,.home .pb div.f{font-size:13px;gap:1px}
+.home .pa,.home .pb{gap:5px 8px}
+.home .ptline{margin:8px 0}
+.home .ptlow{gap:16px}
+.home .cmbx .cm{gap:2px 10px}
+.home .cmbx .cm .in{height:26px}
+.home .cmbx .cm>span{font-size:13.5px}
+.home .rr3{margin-top:4px}
+.home .hdr,.home .rfr{padding:4px 8px}
+.home .dmbox{padding:6px 10px;gap:4px}
+.rfr{grid-template-columns:48px minmax(0,.9fr) minmax(0,.6fr) minmax(0,1.25fr) minmax(0,1.25fr) auto}
+.hdr{grid-template-columns:48px repeat(2,minmax(0,1fr))}
+@media (max-width:900px){.rfr{grid-template-columns:48px repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.hdr,.rfr{grid-template-columns:1fr 1fr}}
+
+/*b140 ตารางเส้นดำ, ปุ่ม รับ/จำหน่าย, สิทธิ์/บัญชีกดเปลี่ยนได้, ระบบน้ำ */
+table.g th,table.g td{border-color:#222}
+table.g thead th{border-bottom:2px solid #222}
+.vt button.tag{border:1px solid rgba(0,0,0,.25);font:inherit;font-weight:700;cursor:pointer;color:var(--ink)}
+.vt button.tag:hover{filter:brightness(.94)}
+.vt button.tag:active{transform:translateY(1px)}
+.right button.rbar,.right button.acc{font:inherit;font-weight:600;cursor:pointer;text-align:left}
+.right button.rbar{border:0}
+.right button.acc{background:#fff;color:var(--ink)}
+.right button.rbar:hover,.right button.acc:hover{filter:brightness(.95)}
+.rbig{font-size:22px}
+.chev{margin-left:auto;font-size:12px;opacity:.8}
+.pickl{display:flex;flex-direction:column;gap:4px}
+.pickl label{display:flex;gap:10px;align-items:center;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r);cursor:pointer}
+.pickl label:has(input:checked){border-color:var(--pri);background:#EEF4FB}
+label.chk{display:flex;gap:6px;align-items:center;font-size:14px;cursor:pointer}
+/* ระบบน้ำ */
+.wat{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+.wtop{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.wsec{font-size:15px;background:#FBF3C8;border:1px solid #222;padding:6px 10px;border-radius:4px;margin:6px 0 0}
+.wgrp{border:1px solid #222;border-radius:4px;background:#fff;overflow:hidden}
+.wgh{background:#EEF1F5;font-weight:700;padding:6px 10px;border-bottom:1px solid #222;font-size:15px}
+.wrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:8px 10px;border-top:1px solid #C9CED6}
+.wgh+.wrow{border-top:0}
+.wrow.bad{background:#FDECEA}
+.wl{font-size:15px;display:flex;flex-direction:column}
+.wl small{color:var(--ink2);font-size:13px}
+.wrow.bad .wl small{color:#B93B2E;font-weight:600}
+.wv{display:flex;align-items:center;gap:6px}
+.wv .in{width:96px;text-align:right}
+.wv.io .in{width:76px}
+.wv .in.calc{background:#EEF0F3}
+.wu{width:44px;font-size:13px;color:var(--ink2)}
+.seg{display:flex;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.seg button{height:var(--h);min-width:72px;padding:0 10px;border:0;background:#fff;font:inherit;font-weight:600;cursor:pointer;color:var(--ink)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:#2E7D4F;color:#fff}
+.seg button.on.bad{background:#B93B2E}
+.wbar{position:sticky;bottom:0;background:var(--bg,#F4F6F8);border-top:1px solid var(--line);padding:10px 0;display:flex;align-items:center;gap:10px;justify-content:space-between}
+.badt{color:#B93B2E;font-weight:700}
+.wmon table.g{font-size:13px}
+.wmon table.g td,.wmon table.g th{padding:0 4px;height:28px}
+.wmon th.wd{min-width:34px;cursor:pointer}
+.wmon th.wd.has{background:#DCEFD9}
+.wmon tr.wsr td{background:#FBF3C8;font-weight:700}
+.wmon td.wg{white-space:normal;min-width:120px;vertical-align:top;padding-top:4px}
+.wmon td.wbad{color:#B93B2E;font-weight:700;background:#FDECEA}
+.wmon td.wby{font-size:11px;white-space:normal;line-height:1.1}
+.wmon tbody tr{cursor:default}
+@media (max-width:560px){
+  .wtop{grid-template-columns:1fr}
+  .wrow{grid-template-columns:1fr}
+  .wv{justify-content:flex-end}
+  .wv .in{width:110px}
+}
+@media print{
+  header,nav.prog,.tabs,#wM,#wPrint,.muted{display:none!important}
+  body{height:auto;overflow:visible}main.wrap{overflow:visible}
+  .wmon{overflow:visible}.wmon table.g{font-size:9px}.wmon table.g td,.wmon table.g th{height:auto;padding:1px 2px}
+  @page{size:A4 landscape;margin:8mm}
+}
+.wrow{display:flex;flex-wrap:wrap;justify-content:space-between}
+.wl{flex:1 1 160px;min-width:0}
+.wv{margin-left:auto}
+@media (max-width:560px){.wv .in{width:96px}.wv.io .in{width:70px}}
+.sum2>*{min-width:0}
+#sheet>.row{flex-wrap:wrap}
+@media (max-width:767px){.sum2{grid-template-columns:minmax(0,1fr)}}

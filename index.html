@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>หน่วยไตเทียม</title>
+<link rel="stylesheet" href="app.css?v=13">
+</head>
+<body>
+<header class="top">
+  <div class="row">
+    <div class="cfg">
+      <button class="btn sm" id="cfgBtn" type="button">config</button>
+      <small>HCode : <b id="hcode"></b><br>HN : <b id="curHn"></b></small>
+    </div>
+    <div class="ttl" id="pageTtl">หน่วยไตเทียม</div>
+    <span class="sp"></span>
+    <button class="btn pri" id="pickBtn" type="button">เลือกผู้ป่วย</button>
+    <div class="clock num"><div id="dNow"></div><div id="tNow"></div></div>
+  </div>
+</header>
+
+<!-- ปุ่มแนวตั้งของโปรแกรมเดิม (ทะเบียน · บันทึก HD · เลิกงาน) ย้ายมาไว้ซ้ายบนแนวนอน -->
+<nav class="prog" id="prog">
+  <button class="btn" data-go="home" type="button">หน้าหลัก</button>
+  <button class="btn" data-go="reg" type="button">ทะเบียน</button>
+  <button class="btn" data-go="hd" type="button">บันทึก HD</button>
+  <button class="btn" data-go="stock" type="button">สต็อก</button>
+  <button class="btn" data-go="water" type="button">ระบบน้ำ</button>
+  <button class="btn quit" data-go="quit" type="button">เลิกงาน</button>
+</nav>
+
+<main class="wrap" id="main"></main>
+
+<script src="data.js?v=1"></script>
+<script src="app.js?v=11"></script>
+</body>
+</html>
