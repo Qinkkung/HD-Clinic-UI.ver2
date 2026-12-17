@@ -555,3 +555,12 @@ body.printrep,html:has(body.printrep){background:#fff!important}
 /* สต็อก: กดรายการเพื่อแก้ */
 .sitem[data-it]{cursor:pointer}
 .sitem[data-it]:hover{border-color:var(--pri)}
+
+/*b149 ปฏิทิน: ช่องวันที่จริงวางทับไอคอนให้แตะแล้วเปิดได้ทุกเบราว์เซอร์ */
+.bedate>.bednat{pointer-events:auto;cursor:pointer;width:44px;height:100%;top:0;bottom:auto;z-index:1;opacity:0;-webkit-appearance:none;appearance:none;font-size:16px;color:transparent;background:transparent}
+.bedate.bemon>.bednat{width:100%;left:0}
+.bedate>.bednat::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer;opacity:0}
+.bedate>.bednat[hidden]{display:none}
+.bedbtn{pointer-events:none}
+.bedate:hover>.bedbtn{background-color:#EEF2F6}
+.bedate>input[type=text]:disabled~.bednat{pointer-events:none}

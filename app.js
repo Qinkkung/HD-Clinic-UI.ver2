@@ -98,21 +98,30 @@ const confirmBox=(title,html,ok='ยืนยัน',danger=false)=>ask({title,b
 const NV=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
 const MTH=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 function beDate(inp){
-  if(inp.dataset.be)return;inp.dataset.be='1';const month=inp.type==='month';
-  const w=document.createElement('span');w.className='bedate';w.style.cssText=inp.style.cssText;inp.style.cssText='';
+  if(inp.dataset.be)return;inp.dataset.be='1';const month=inp.getAttribute('type')==='month';
+  /* เบราว์เซอร์ที่ไม่มีปฏิทินเลือกเดือน (เช่น Safari บนคอม) ให้พิมพ์ ดด/ปปปป เอง */
+  const noPick=month?inp.type!=='month':inp.type!=='date';
+  const w=document.createElement('span');w.className='bedate'+(month&&!noPick?' bemon':'');w.style.cssText=inp.style.cssText;inp.style.cssText='';
   const t=document.createElement('input');t.type='text';t.className=inp.className;t.autocomplete='off';
-  t.setAttribute('aria-label',inp.getAttribute('aria-label')||'วันที่');
-  if(month){t.readOnly=true;t.placeholder='เลือกเดือน'}else{t.inputMode='numeric';t.placeholder='วว/ดด/ปปปป';t.maxLength=10}
-  const b=document.createElement('button');b.type='button';b.className='bedbtn';b.tabIndex=-1;b.setAttribute('aria-label','เลือกจากปฏิทิน');
-  inp.before(w);w.append(t,b,inp);inp.classList.add('bednat');inp.tabIndex=-1;t.disabled=inp.disabled;
+  t.setAttribute('aria-label',inp.getAttribute('aria-label')||(month?'เดือน':'วันที่'));
+  if(month&&!noPick){t.readOnly=true;t.tabIndex=-1;t.placeholder='เลือกเดือน'}
+  else{t.inputMode='numeric';t.placeholder=month?'ดด/ปปปป':'วว/ดด/ปปปป';t.maxLength=month?7:10}
+  const b=document.createElement('span');b.className='bedbtn';b.setAttribute('aria-hidden','true');
+  inp.before(w);w.append(t,b,inp);inp.classList.add('bednat');if(noPick)inp.hidden=true;
+  inp.setAttribute('aria-label',month?'เลือกเดือนจากปฏิทิน':'เลือกวันที่จากปฏิทิน');if(!month)inp.tabIndex=-1;t.disabled=inp.disabled;
   const show=()=>{const v=NV.get.call(inp);t.classList.remove('bad');
-    t.value=!v?'':month?MTH[+v.slice(5,7)-1]+' '+(+v.slice(0,4)+543):v.slice(8,10)+'/'+v.slice(5,7)+'/'+(+v.slice(0,4)+543)};
+    t.value=!v?'':month?(noPick?v.slice(5,7)+'/'+(+v.slice(0,4)+543):MTH[+v.slice(5,7)-1]+' '+(+v.slice(0,4)+543)):v.slice(8,10)+'/'+v.slice(5,7)+'/'+(+v.slice(0,4)+543)};
   Object.defineProperty(inp,'value',{configurable:true,get(){return NV.get.call(inp)},set(v){NV.set.call(inp,v);show()}});
   const commit=v=>{NV.set.call(inp,v);inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}))};
-  const open=()=>{if(t.disabled)return;try{inp.showPicker()}catch(e){inp.focus()}};
-  b.onclick=open;inp.addEventListener('change',show);
-  if(month){t.onclick=open;show();return}
-  t.addEventListener('input',e=>{const del=(e.inputType||'').startsWith('delete');let d=t.value.replace(/\D/g,'').slice(0,8);
+  /* ช่องปฏิทินจริงวางทับไอคอน (เดือน: ทับทั้งช่อง) แตะแล้วเบราว์เซอร์เปิดปฏิทินเอง ไม่ต้องพึ่ง showPicker */
+  inp.addEventListener('click',()=>{if(typeof inp.showPicker==='function'&&!/iPhone|iPad|Android/.test(navigator.userAgent)){try{inp.showPicker()}catch(e){}}});
+  inp.addEventListener('change',show);inp.addEventListener('input',show);
+  if(month&&!noPick){show();return}
+  t.addEventListener('input',e=>{const del=(e.inputType||'').startsWith('delete');let d=t.value.replace(/\D/g,'').slice(0,month?6:8);
+    if(month){if(!del&&d.length===1&&+d>1)d='0'+d;t.value=d.length>2||(d.length===2&&!del)?d.slice(0,2)+'/'+d.slice(2):d;
+      if(d.length<6){t.classList.remove('bad');return}
+      let y=+d.slice(2);if(y>2400)y-=543;const v=y+'-'+d.slice(0,2);const ok=+d.slice(0,2)>=1&&+d.slice(0,2)<=12;
+      t.classList.toggle('bad',!ok);if(ok)commit(v);return}
     if(!del&&d.length===1&&+d>3)d='0'+d;if(!del&&d.length===3&&+d[2]>1)d=d.slice(0,2)+'0'+d[2];
     t.value=d.length>4?d.slice(0,2)+'/'+d.slice(2,4)+'/'+d.slice(4):d.length>2?d.slice(0,2)+'/'+d.slice(2):(d.length===2&&!del?d+'/':d);
     if(d.length===4&&!del)t.value+='/';
@@ -120,7 +129,7 @@ function beDate(inp){
     let y=+d.slice(4);if(y>2400)y-=543;const iso=y+'-'+d.slice(2,4)+'-'+d.slice(0,2);const dt=new Date(iso+'T00:00');
     const ok=!isNaN(dt)&&dt.getDate()===+d.slice(0,2)&&(!inp.max||iso<=inp.max)&&(!inp.min||iso>=inp.min);
     t.classList.toggle('bad',!ok);t.title=ok?'':inp.max&&iso>inp.max?'วันที่เกินกำหนด':'วันที่ไม่ถูกต้อง';if(ok)commit(iso)});
-  t.addEventListener('blur',()=>{if(!t.value.trim()){if(NV.get.call(inp))commit('');t.classList.remove('bad')}else if(t.classList.contains('bad')||t.value.length<10)show()});
+  t.addEventListener('blur',()=>{if(!t.value.trim()){if(NV.get.call(inp))commit('');t.classList.remove('bad')}else if(t.classList.contains('bad')||t.value.length<t.maxLength)show()});
   show();
 }
 new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==1)return;
