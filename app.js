@@ -115,7 +115,7 @@ function beDate(inp){
   const commit=v=>{NV.set.call(inp,v);inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}))};
   /* ช่องปฏิทินจริงวางทับไอคอน (เดือน: ทับทั้งช่อง) แตะแล้วเบราว์เซอร์เปิดปฏิทินเอง ไม่ต้องพึ่ง showPicker */
   inp.addEventListener('click',()=>{if(typeof inp.showPicker==='function'&&!/iPhone|iPad|Android/.test(navigator.userAgent)){try{inp.showPicker()}catch(e){}}});
-  inp.addEventListener('change',show);inp.addEventListener('input',show);
+  inp.addEventListener('change',show);inp.addEventListener('input',show);inp.addEventListener('beshow',show);
   if(month&&!noPick){show();return}
   t.addEventListener('input',e=>{const del=(e.inputType||'').startsWith('delete');let d=t.value.replace(/\D/g,'').slice(0,month?6:8);
     if(month){if(!del&&d.length===1&&+d>1)d='0'+d;t.value=d.length>2||(d.length===2&&!del)?d.slice(0,2)+'/'+d.slice(2):d;
@@ -131,6 +131,16 @@ function beDate(inp){
     t.classList.toggle('bad',!ok);t.title=ok?'':inp.max&&iso>inp.max?'วันที่เกินกำหนด':'วันที่ไม่ถูกต้อง';if(ok)commit(iso)});
   t.addEventListener('blur',()=>{if(!t.value.trim()){if(NV.get.call(inp))commit('');t.classList.remove('bad')}else if(t.classList.contains('bad')||t.value.length<t.maxLength)show()});
   show();
+}
+/* iPhone/iPad: เปิดวงล้อวันที่แล้วเบราว์เซอร์ใส่ค่าวันนี้และส่ง change ทันที (และทุกครั้งที่หมุน)
+   หน้าเลยเปลี่ยนไปก่อนเลือกเสร็จ ปฏิทินจึงปิดเอง: กักไว้ แสดงค่าในช่อง แล้วส่งต่อตอนกด เสร็จ (ช่องหลุดโฟกัส) */
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+if(IOS){
+  const hold=e=>{const n=e.target;if(!e.isTrusted||!n.classList||!n.classList.contains('bednat'))return;
+    e.stopImmediatePropagation();n._bePend=true;n.dispatchEvent(new CustomEvent('beshow'))};
+  addEventListener('input',hold,true);addEventListener('change',hold,true);
+  addEventListener('blur',e=>{const n=e.target;if(!n.classList||!n.classList.contains('bednat')||!n._bePend)return;n._bePend=false;
+    n.dispatchEvent(new Event('input',{bubbles:true}));n.dispatchEvent(new Event('change',{bubbles:true}))},true);
 }
 new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==1)return;
   if(n.matches('input[type=date],input[type=month]'))beDate(n);n.querySelectorAll('input[type=date],input[type=month]').forEach(beDate)}))).observe(document.body,{childList:true,subtree:true});
@@ -833,11 +843,11 @@ function waterPick(){
   $('#wSheet').innerHTML=`<div class="wpick">
     <h3 style="font-size:17px;margin:0">เลือกวันที่ตรวจก่อน</h3>
     <p class="muted" style="margin:4px 0 12px">ระบบน้ำต้องตรวจทุกวัน เลือกวันแล้วรายการตรวจจะขึ้นให้กรอก</p>
-    <div class="row"><label class="f" style="flex:1;min-width:180px">วันที่ตรวจ<input class="in" type="date" id="wD" max="${TODAY}"></label><button class="btn pri" id="wToday" type="button" style="align-self:flex-end">วันนี้ ${thS(TODAY)}</button></div>
+    <div class="row"><label class="f" style="flex:1;min-width:180px">วันที่ตรวจ<input class="in" type="date" id="wD" max="${TODAY}"></label></div>
     ${miss.length?`<div class="bad mt"><b>เดือนนี้ยังไม่ได้ตรวจ ${miss.length} วัน</b> กดเพื่อกรอกย้อนหลัง<div class="wmiss mt2">${miss.map(d=>`<button type="button" class="btn sm" data-md="${d}">${thS(d)}</button>`).join('')}</div></div>`:'<div class="ok mt">เดือนนี้ตรวจครบทุกวันแล้ว</div>'}
   </div>`;
   const go=d=>{if(d){wDay=d;waterDay()}};
-  $('#wD').onchange=e=>go(e.target.value);$('#wToday').onclick=()=>go(TODAY);$$('[data-md]').forEach(b=>b.onclick=()=>go(b.dataset.md));
+  $('#wD').onchange=e=>go(e.target.value);$$('[data-md]').forEach(b=>b.onclick=()=>go(b.dataset.md));
 }
 function waterDay(){
   if(!wDay)return waterPick();
