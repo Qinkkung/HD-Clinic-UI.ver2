@@ -573,16 +573,16 @@ let regTab='reg';
 function renderReg(){
   const due=new Date(S.sks);due.setDate(due.getDate()+15);const over=iso(due)<=TODAY;
   $('#main').innerHTML=`<div class="tabs"><button type="button" data-r="reg" class="${regTab==='reg'?'on':''}">ทะเบียน</button><button type="button" data-r="ref" class="${regTab==='ref'?'on':''}">ผู้ป่วยส่งต่อ</button></div>
-  <div class="sheet"><div class="reg"><div style="min-width:0">
+  <div class="sheet"><div class="reg ${regTab==='ref'?'one':''}"><div style="min-width:0">
     <div class="row"><label class="f search" style="flex:1">ค้นหาชื่อหรือ HN<input class="in" id="rq" autocomplete="off" placeholder="พิมพ์ชื่อหรือ HN"></label>
       <label class="f" style="width:170px">สิทธิ์<select class="in" id="rr"><option value="">ทุกสิทธิ์</option>${Object.keys(RTN).map(k=>`<option value="${k}">${k} ${RTN[k]}</option>`).join('')}</select></label>
       ${regTab==='ref'?'<button class="btn pri" id="admit" type="button" style="align-self:flex-end">รับเข้ารักษา</button>':''}</div>
     <div class="tw mt2"><table class="g"><thead><tr><th>hreg</th><th>hn</th><th>name</th><th>flag</th><th>T</th><th>last sess</th><th class="c">u</th><th class="c">sh</th><th class="n">BF</th><th class="c">PT</th><th class="n">payrate</th><th>Last Update</th><th>Auth Code</th></tr></thead><tbody id="rl"></tbody></table></div>
     <p class="muted mt2">${regTab==='reg'?'คนไข้ทั้งหมดของหน่วย รวมคนที่เคยฟอกแล้วย้ายไป · คลิกชื่อเพื่อดูหรือแก้ข้อมูล':'คนไข้ที่จำหน่าย/ส่งต่อ · คนไข้มาใหม่หรือรับส่งต่อที่สิทธิ์ผ่านแล้ว กด รับเข้ารักษา'}</p></div>
-  <div class="panel sksbox"><button class="btn pri" id="sks" type="button" style="width:100%">ตรวจ สกส.</button>
+  ${regTab==='ref'?'':`<div class="panel sksbox"><button class="btn pri" id="sks" type="button" style="width:100%">ตรวจ สกส.</button>
     <p class="muted" style="margin:8px 0 0">ปรับปรุงข้อมูลล่าสุด<br><b class="num">${th(S.sks)}</b></p>
     <p class="muted" style="margin:6px 0">ต้องกดทุก 15 วัน คนไข้ที่รับใหม่จึงจะเข้าฐานข้อมูลกลาง</p>
-    ${over?`<div class="bad">เลยกำหนดแล้ว (ครบ ${th(iso(due))})</div>`:`<div class="ok">ครั้งถัดไป ${th(iso(due))}</div>`}</div>
+    ${over?`<div class="bad">เลยกำหนดแล้ว (ครบ ${th(iso(due))})</div>`:`<div class="ok">ครั้งถัดไป ${th(iso(due))}</div>`}</div>`}
   </div></div>`;
   $$('[data-r]').forEach(b=>b.onclick=()=>{regTab=b.dataset.r;renderReg()});
   const draw=()=>{const q=$('#rq').value.trim().toLowerCase(),rr=$('#rr').value;
@@ -591,7 +591,7 @@ function renderReg(){
       return `<tr data-i="${p.i}" class="${p.status!=='active'?'out':''}"><td>${esc(S.hcode||'-')}</td><td class="num">${p.hn}</td><td class="${green(p.right,p.hn)?'gov':''}">${esc(p.name)}</td><td class="c">${p.status!=='active'?'E':''}</td><td></td><td class="num">${l?th(l)+' '+(r?.tS||''):''}</td><td class="c num">${r?pad(r.u+1):''}</td><td class="c">${r?r.shift:''}</td><td class="n num">${r?.bfr||''}</td><td class="c">${rtTag(p.right)}</td><td class="n num">${f==null?'':f}</td><td class="num">${o.upd?th(o.upd):''}</td><td class="num">${esc(o.auth||'')}</td></tr>`}).join('')||'<tr><td colspan="13" class="empty">ไม่พบชื่อที่ค้นหา</td></tr>';
     $$('#rl tr[data-i]').forEach(tr=>tr.onclick=()=>ptForm(+tr.dataset.i))};
   $('#rq').oninput=draw;$('#rr').onchange=draw;draw();
-  $('#sks').onclick=async()=>{if(await confirmBox('ตรวจ สกส.','ส่งรายชื่อคนไข้ที่รับใหม่และปรับปรุงข้อมูลสิทธิ์ล่าสุดจาก สกส.','ปรับปรุงข้อมูล')){S.sks=TODAY;save();renderReg()}};
+  if($('#sks'))$('#sks').onclick=async()=>{if(await confirmBox('ตรวจ สกส.','ส่งรายชื่อคนไข้ที่รับใหม่และปรับปรุงข้อมูลสิทธิ์ล่าสุดจาก สกส.','ปรับปรุงข้อมูล')){S.sks=TODAY;save();renderReg()}};
   if($('#admit'))$('#admit').onclick=admit;
 }
 async function admit(){
@@ -817,7 +817,7 @@ async function countStock(){
 async function moveStock(sign){
   const its=S.stock.items;
   const v=await ask({title:sign>0?'รับของเข้า':'เบิกออก',body:`<label class="f">รายการ *<select class="in" id="mI">${its.map(i=>`<option value="${i.id}">${esc(i.nm)} (มี ${qOf(i)} ${i.unit})</option>`).join('')}</select></label>
-    <label class="f mt2">จำนวน *<input class="in n num" id="mQ" inputmode="numeric" autofocus></label>
+    <label class="f mt2">จำนวน *<input class="in num" id="mQ" inputmode="numeric" autofocus></label>
     ${sign>0?`<div class="row mt2"><label class="f" style="flex:1">ล็อต *<input class="in" id="mL"></label><label class="f" style="flex:1">วันหมดอายุ *<input class="in" type="date" id="mE"></label></div>`
       :`<label class="f mt2">เหตุผล<select class="in" id="mR"><option>ใช้ในหน่วย</option><option>ชำรุด</option><option>หมดอายุ</option><option>คืนบริษัท</option></select></label>`}
     <label class="f mt2">ผู้ทำรายการ *${staffSel('mB')}</label>`,

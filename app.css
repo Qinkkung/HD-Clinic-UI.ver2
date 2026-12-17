@@ -511,3 +511,7 @@ main.wrap:has(.wbar){padding-bottom:0}
   .wu{width:34px;font-size:12px}
   .seg button{min-width:58px;padding:0 8px}
 }
+
+/*b143 ผู้ป่วยส่งต่อไม่มีกล่อง สกส., ช่องจำนวนเริ่มกรอกจากซ้าย */
+.reg.one{grid-template-columns:minmax(0,1fr)}
+.step .in{text-align:left}
