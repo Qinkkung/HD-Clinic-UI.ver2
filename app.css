@@ -460,3 +460,29 @@ label.chk{display:flex;gap:6px;align-items:center;font-size:14px;cursor:pointer}
 .sum2>*{min-width:0}
 #sheet>.row{flex-wrap:wrap}
 @media (max-width:767px){.sum2{grid-template-columns:minmax(0,1fr)}}
+
+/*b141 แถบเลื่อนชิดขอบขวาทุกหน้า: main กว้างเต็มจอ เนื้อหาจัดกลางด้วย padding */
+.wrap,.prog{max-width:none}
+main.wrap,.prog{padding-left:max(20px,calc((100% - 1880px)/2));padding-right:max(20px,calc((100% - 1880px)/2))}
+/* อ่านบัตร */
+.sxhead .box.gov{background:var(--gov)}
+.cardw{display:flex;align-items:center;gap:14px;font-size:17px;padding:10px 4px}
+.spin{width:28px;height:28px;border:3px solid #C9D6E5;border-top-color:var(--pri);border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.cardok{display:flex;gap:14px;align-items:flex-start}
+.cardok .tick{flex:none;width:48px;height:48px;border-radius:50%;background:#2E7D4F;color:#fff;font-size:28px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.cardok .gov{background:var(--gov)}
+/* ระบบน้ำ: เลือกวันก่อน, คอม 2 คอลัมน์, มือถือ 1 คอลัมน์ */
+.wat{max-width:none}
+.wpick{max-width:640px;margin:10px auto}
+.wmiss{display:flex;flex-wrap:wrap;gap:6px}
+.wtop{grid-template-columns:minmax(0,220px) auto minmax(0,320px);justify-content:start;align-items:end}
+.wcols{display:grid;grid-template-columns:1fr;gap:10px}
+.wcols>.wgrp{min-width:0}
+@media (min-width:1024px){
+  .wcols{display:block;columns:2;column-gap:16px}
+  .wcols>.wgrp{break-inside:avoid;margin-bottom:12px}
+  .wl{font-size:15px}
+}
+.wmon th.wd.miss{background:#F6C9C3;color:#7A1F14}
+@media (max-width:560px){.wtop{grid-template-columns:1fr auto}.wtop label:last-child{grid-column:span 2}}
