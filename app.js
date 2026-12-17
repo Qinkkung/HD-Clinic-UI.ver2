@@ -62,7 +62,7 @@ const addNewP=()=>(S.newP||[]).forEach(p=>{if(!D.P.some(q=>q[0]===p[0]))D.P.push
 /* เปิดโปรแกรมใหม่: หน้าหลักว่าง ยังไม่มีผู้ป่วย (แบบโปรแกรมเดิม) */
 if(!sessionStorage.hd2open){sessionStorage.hd2open=1;S.cur=null;save()}
 
-const pt=i=>{const p=D.P[i];const o=S.pts[p[0]]||{};return {i,hn:p[0],name:o.name||p[1],right:o.right||RT[p[2]]||'X',status:o.status||p[3],...o}};
+const pt=i=>{const p=D.P[i];const o=S.pts[p[0]]||{};return {...o,i,hn:p[0],name:o.name||p[1],right:o.right||RT[p[2]]||'X',status:o.status||p[3]}};
 const lastSess=i=>{let m='';S.recs.forEach(r=>{if(r.pi===i&&r.date>m)m=r.date});return m};
 const fee=r=>FEE[r]||FEE.X;
 function claimOf(x){
@@ -649,7 +649,7 @@ function readPt(root,i){const g=id=>($('#'+id,root)?.value||'').trim();const p=p
     pdH:g('fPDh'),pd:g('fPD'),hdH:g('fHDh'),hd:g('fHD'),ktH:g('fKTh'),kt:g('fKT'),dm:($('[name=fDM]:checked',root)||{}).value||'',cause:g('fCause'),causeT:g('fCauseT'),by:g('fBy'),
     cm:c,cancer:g('fCancer'),rt2:g('fRt2'),outWhy:g('fOutWhy'),upd:TODAY,updT:pad(t.getHours())+':'+pad(t.getMinutes())}}
 function storePt(i,v){const p=pt(i);const o=S.pts[p.hn]||{};
-  S.pts[p.hn]={...o,...v,name:v.name===D.P[i][1]?undefined:v.name,right:v.right===RT[D.P[i][2]]?undefined:v.right};save();head()}
+  const n={...o,...v};if(n.name===D.P[i][1])delete n.name;if(n.right===RT[D.P[i][2]])delete n.right;S.pts[p.hn]=n;save();head()}
 async function outPt(i,kind){const p=pt(i);const o=S.pts[p.hn]||{};
   if(p.status!=='active'){if(await confirmBox('รับกลับเข้ารักษา',`รับ HN ${p.hn} ${esc(p.name)} กลับเข้ารักษา?`,'รับเข้ารักษา')){S.pts[p.hn]={...o,status:'active'};save();renderHome()}return}
   if(await confirmBox(kind,`${kind} HN ${p.hn} ${esc(p.name)}?<br><span class="muted">ชื่อจะไม่ขึ้นในรายชื่อเลือกผู้ป่วย ข้อมูลเดิมยังอยู่ในทะเบียน</span>`,kind,true)){S.pts[p.hn]={...o,status:'out',outType:kind,outD:TODAY};save();renderHome()}}
