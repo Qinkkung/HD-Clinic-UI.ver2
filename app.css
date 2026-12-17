@@ -564,3 +564,24 @@ body.printrep,html:has(body.printrep){background:#fff!important}
 .bedbtn{pointer-events:none}
 .bedate:hover>.bedbtn{background-color:#EEF2F6}
 .bedate>input[type=text]:disabled~.bednat{pointer-events:none}
+
+/*b151 กราฟรายวันระบบน้ำ */
+.wgs{display:grid;gap:14px;margin-top:12px}
+.wg{border:1px solid var(--line2);border-radius:var(--r);padding:12px 14px;background:#fff;min-width:0}
+.wgh{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.wgh h3{font-size:16px;margin:0}
+.wgleg{display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;font-size:14px;color:var(--ink2)}
+.wgleg i,.wgtip i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.wgsum{margin-top:8px;padding:6px 10px;font-size:14px}
+.wgc{position:relative;margin-top:8px;touch-action:pan-y}
+.wgc svg{display:block;max-width:100%;height:auto;overflow:visible}
+.wgc .gl{stroke:#E6EBF0;stroke-width:1}
+.wgc .ax{font-size:12px;fill:#6A7682}
+.wgc .lim{stroke:#B93B2E;stroke-width:1.5;stroke-dasharray:6 4}
+.wgc .limt{font-size:12px;fill:#B93B2E;font-weight:600}
+.wgc .over{fill:#B93B2E;stroke:#fff;stroke-width:2}
+.wgc .xh{stroke:#8A96A3;stroke-width:1}
+.wgc .hit{cursor:crosshair}
+.wgbad{color:#B93B2E;font-weight:600}
+.wgtip{position:absolute;top:4px;z-index:2;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:14px;box-shadow:0 4px 14px rgba(20,40,60,.14);pointer-events:none;white-space:nowrap}
+@media (max-width:560px){.wtabs3 button{flex:1;padding:0 6px;font-size:15px}}

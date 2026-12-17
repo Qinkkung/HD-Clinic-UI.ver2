@@ -832,9 +832,9 @@ const wIsBad=(it,V)=>{const t=it[4];if(t.startsWith('ok'))return V[it[0]]==='N';
 let wTab='day',wDay=null,wMon=null;
 function renderWater(){
   wMon=wMon||TODAY.slice(0,7);
-  $('#main').innerHTML=`<div class="tabs"><button type="button" data-w="day" class="${wTab==='day'?'on':''}">บันทึกประจำวัน</button><button type="button" data-w="mon" class="${wTab==='mon'?'on':''}">ตารางรายเดือน</button></div><div class="sheet" id="wSheet"></div>`;
+  $('#main').innerHTML=`<div class="tabs wtabs3"><button type="button" data-w="day" class="${wTab==='day'?'on':''}">บันทึกประจำวัน</button><button type="button" data-w="mon" class="${wTab==='mon'?'on':''}">ตารางรายเดือน</button><button type="button" data-w="graph" class="${wTab==='graph'?'on':''}">กราฟรายวัน</button></div><div class="sheet" id="wSheet"></div>`;
   $$('[data-w]').forEach(b=>b.onclick=()=>{wTab=b.dataset.w;renderWater()});
-  wTab==='day'?waterDay():waterMon();
+  wTab==='day'?waterDay():wTab==='graph'?waterGraph():waterMon();
 }
 /* วันที่ยังไม่ได้ตรวจ (ต้องตรวจทุกวัน) ของเดือนนั้น นับถึงวันนี้ */
 const wMiss=mon=>{const [y,m]=mon.split('-').map(Number);const nd=new Date(y,m,0).getDate();const out=[];for(let d=1;d<=nd;d++){const k=mon+'-'+pad(d);if(k>TODAY)break;if(!S.water[k])out.push(k)}return out};
@@ -886,6 +886,52 @@ function waterDay(){
     const keep={};Object.keys(V).forEach(k=>{if(V[k]!=='')keep[k]=V[k]});
     S.water[wDay]={by,at:new Date().toISOString(),from:DEV(),v:keep};localStorage.setItem('hd2By',by);save();waterDay();$('#main').scrollTop=0};
   draw();
+}
+/* ----- กราฟรายวัน: คลอรีน ความกระด้าง Conductivity น้ำดิบ (แยกกราฟละหน่วย ไม่ใช้แกนคู่) ----- */
+const WG=[
+  {t:'ปริมาณคลอรีนในน้ำ (Residual Chlorine)',u:'mg/L',lim:0.1,s:[{k:'c1r',n:'หลัง Carbon 1',c:'#1F5FA8'},{k:'c2r',n:'หลัง Carbon 2',c:'#C9651A'}]},
+  {t:'ความกระด้างของน้ำ (Total Hardness)',u:'mg/L',lim:17.1,s:[{k:'hard',n:'Total Hardness',c:'#1F5FA8'}]},
+  {t:'Conductivity Raw water (CD1)',u:'uS/cm',lim:null,s:[{k:'cd1',n:'CD1',c:'#1F5FA8'}]}];
+const niceMax=v=>{if(!(v>0))return 1;const p=Math.pow(10,Math.floor(Math.log10(v)));const f=v/p;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p};
+const fmtN=v=>v==null?'-':(Math.abs(v)<10?+v.toFixed(2):Math.abs(v)<100?+v.toFixed(1):Math.round(v)).toLocaleString('th-TH');
+function waterGraph(){
+  const [y,m]=wMon.split('-').map(Number);const nd=new Date(y,m,0).getDate();const days=[...Array(nd)].map((_,i)=>wMon+'-'+pad(i+1));
+  const val=(d,k)=>num(S.water[d]?.v?.[k]);
+  $('#wSheet').innerHTML=`<div class="row"><label class="f">เดือน<input class="in" type="month" id="wM" value="${wMon}" max="${TODAY.slice(0,7)}"></label>
+    <span class="muted" style="align-self:flex-end">วันที่ไม่ได้ตรวจเส้นจะขาด · <span class="wgbad">●</span> เกินเกณฑ์ · แตะหรือชี้ที่กราฟเพื่อดูค่า · ดูตัวเลขทั้งหมดที่ ตารางรายเดือน</span></div>
+    <div class="wgs">${WG.map((g,gi)=>{
+      const bad=days.filter(d=>g.lim!=null&&g.s.some(s=>{const v=val(d,s.k);return v!=null&&v>=g.lim}));
+      const has=days.some(d=>g.s.some(s=>val(d,s.k)!=null));
+      return `<section class="wg" data-g="${gi}"><div class="wgh"><h3>${esc(g.t)}</h3><span class="muted">${g.u}${g.lim!=null?` · เกณฑ์ น้อยกว่า ${fmtN(g.lim)}`:' · ยังไม่มีเกณฑ์'}</span></div>
+        ${g.s.length>1?`<div class="wgleg">${g.s.map(s=>`<span><i style="background:${s.c}"></i>${esc(s.n)}</span>`).join('')}</div>`:''}
+        ${g.lim!=null?(bad.length?`<div class="wgsum bad"><b>⚠ เกินเกณฑ์ ${bad.length} วัน:</b> ${bad.map(thS).join(', ')}</div>`:has?`<div class="wgsum ok">✓ ไม่มีวันที่เกินเกณฑ์</div>`:''):''}
+        ${has?`<div class="wgc"></div>`:`<div class="empty" style="padding:24px 0">เดือนนี้ยังไม่มีบันทึก</div>`}</section>`}).join('')}</div>`;
+  $('#wM').onchange=e=>{if(e.target.value){wMon=e.target.value;waterGraph()}};
+  const draw=()=>$$('.wg').forEach(sec=>{const box=$('.wgc',sec);if(!box)return;const g=WG[+sec.dataset.g];
+    const W=Math.max(280,box.clientWidth),H=W<560?190:220,L=W<560?40:52,R=W<560?14:24,T=14,B=28,pw=W-L-R,ph=H-T-B;
+    const all=days.flatMap(d=>g.s.map(s=>val(d,s.k))).filter(v=>v!=null);const mx=Math.max(...all,g.lim!=null?g.lim*1.2:0),st=niceMax(mx/4)||1,nt=Math.max(1,Math.ceil(mx/st-1e-9)),ym=st*nt;
+    const X=i=>L+(nd===1?pw/2:i*pw/(nd-1)),Y=v=>T+ph-(Math.min(v,ym)/ym)*ph;
+    let o=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(g.t)} รายวัน">`;
+    for(let k=0;k<=nt;k++){const v=st*k,yy=Y(v);o+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" class="gl"/><text x="${L-6}" y="${yy+4}" class="ax" text-anchor="end">${fmtN(v)}</text>`}
+    const step=W<560?7:nd>20?2:1;days.forEach((d,i)=>{if(i%step===0||(i===nd-1&&(nd-1)%step>=step/2))o+=`<text x="${X(i)}" y="${H-8}" class="ax" text-anchor="middle">${i+1}</text>`});
+    if(g.lim!=null){const yy=Y(g.lim);o+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" class="lim"/><text x="${W-R}" y="${yy-5}" class="limt" text-anchor="end">เกณฑ์ ${fmtN(g.lim)}</text>`}
+    g.s.forEach(s=>{let p='';let pen=false;days.forEach((d,i)=>{const v=val(d,s.k);if(v==null){pen=false;return}p+=(pen?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1);pen=true});
+      o+=`<path d="${p}" fill="none" stroke="${s.c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+      days.forEach((d,i)=>{const v=val(d,s.k);if(v==null)return;const over=g.lim!=null&&v>=g.lim;
+        o+=over?`<circle cx="${X(i)}" cy="${Y(v)}" r="6" class="over"/>`:`<circle cx="${X(i)}" cy="${Y(v)}" r="4" fill="${s.c}" stroke="#fff" stroke-width="2"/>`})});
+    o+=`<line class="xh" x1="0" x2="0" y1="${T}" y2="${T+ph}" visibility="hidden"/><rect x="${L-8}" y="0" width="${pw+16}" height="${H}" fill="transparent" class="hit"/></svg><div class="wgtip" hidden></div>`;
+    box.innerHTML=o;
+    const svg=$('svg',box),tip=$('.wgtip',box),xh=$('.xh',svg);
+    const at=ev=>{const r=svg.getBoundingClientRect();const x=(ev.clientX-r.left)*W/r.width;return Math.max(0,Math.min(nd-1,Math.round((x-L)/(nd===1?1:pw/(nd-1)))))};
+    const show=ev=>{const i=at(ev),d=days[i];const vs=g.s.map(s=>({s,v:val(d,s.k)}));xh.setAttribute('x1',X(i));xh.setAttribute('x2',X(i));xh.setAttribute('visibility','visible');
+      tip.innerHTML=`<b>${thS(d)}/${+d.slice(0,4)+543}</b>${!S.water[d]?'<div class="muted">ยังไม่ได้ตรวจ</div>':vs.map(({s,v})=>`<div>${g.s.length>1?`<i style="background:${s.c}"></i>${esc(s.n)} `:''}<b class="num">${fmtN(v)}</b> ${g.u}${g.lim!=null&&v!=null&&v>=g.lim?' <span class="wgbad">⚠ เกินเกณฑ์</span>':''}</div>`).join('')}`;
+      tip.hidden=false;const bw=box.clientWidth,tx=X(i)*bw/W;tip.style.left=Math.max(0,Math.min(bw-tip.offsetWidth,tx+12>bw-tip.offsetWidth?tx-tip.offsetWidth-12:tx+12))+'px'};
+    const hide=()=>{tip.hidden=true;xh.setAttribute('visibility','hidden')};
+    svg.addEventListener('pointermove',show);svg.addEventListener('pointerdown',show);svg.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')hide()});
+  });
+  draw();
+  if(window._wgRO)window._wgRO.disconnect();
+  window._wgRO=new ResizeObserver(()=>{if(wTab==='graph'&&$('.wgs'))requestAnimationFrame(draw)});window._wgRO.observe($('.wgs'));
 }
 function waterMon(){
   const [y,m]=wMon.split('-').map(Number);const nd=new Date(y,m,0).getDate();const days=[...Array(nd)].map((_,i)=>wMon+'-'+pad(i+1));
