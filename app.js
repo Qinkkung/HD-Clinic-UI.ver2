@@ -169,7 +169,7 @@ function tick(){const d=new Date();$('#dNow').textContent=th(iso(d));$('#tNow').
 setInterval(tick,1000);tick();
 function head(){ let ub=$('#unitB');if(!ub){ub=document.createElement('span');ub.id='unitB';ub.className='unitb';$('.top .cfg').after(ub)}
   ub.hidden=!S.hcode;ub.innerHTML='HCode <b>'+esc(S.hcode||'')+'</b>'+(S.hcodeName?' · '+esc(S.hcodeName):'');
-  $('#hcode').textContent=S.hcode||''; $('#curHn').textContent=S.cur!=null&&D.P[S.cur]?pt(S.cur).hn:''; }
+  $('#hcode').textContent=S.hcode||''; }
 $('#cfgBtn').onclick=()=>go('set');
 /* ไม่มี HCode (ไม่ได้สแกน QR และยังไม่เคยกรอก) ต้องกรอกก่อนใช้งาน */
 async function needHcode(){
@@ -184,7 +184,7 @@ async function needHcode(){
 /* ---------- เส้นทาง ---------- */
 let tabHD='cur', selDay=null, sumShowN=false;
 function go(h){location.hash=h}
-$('#prog').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;if(b.dataset.go==='quit')return quit();leaveSet().then(ok=>ok&&go(b.dataset.go==='hd'?'hd/'+tabHD:b.dataset.go))});
+$('#prog').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;if(b.dataset.go==='quit')return leaveSet().then(ok=>ok&&quit());leaveSet().then(ok=>ok&&go(b.dataset.go==='hd'?'hd/'+tabHD:b.dataset.go))});
 /* เลิกงาน: สรุปงานค้างแล้วกลับหน้าหลัก */
 async function quit(){
   const inBed=S.beds.filter(Boolean).length,toPack=S.recs.filter(r=>r.st==='ready'||r.st==='resend').length,out=S.pkgs.filter(p=>p.st==='out').length,fix=S.recs.filter(r=>r.st==='fix').length;
@@ -206,7 +206,7 @@ document.addEventListener('change',async e=>{const sl=e.target.closest('select[d
   else sl.value=''});
 /* อ่านบัตรประชาชน
    ต่อเครื่องอ่านบัตรจริง: กำหนด window.HD_CARD_READER = async () => ({cid:'เลขบัตร 13 หลัก', name, ...})
-   ระบบจะหา HN จากเลขบัตรในทะเบียน (ช่อง เลขประจำตัวประชาชน ในหน้าหลัก)
+   ระบบจะหา HN จากเลขบัตรในทะเบียน (ช่อง เลขประจำตัวประชาชน ในข้อมูลผู้ป่วย)
    ยังไม่ได้ต่อเครื่อง: ให้เลือกผู้ป่วยที่ถือบัตรแทน */
 async function readCard(){
   const real=typeof window.HD_CARD_READER==='function';const formOpen=!!$('#topArea .form');
@@ -215,7 +215,7 @@ async function readCard(){
     const r=await ask({title:'อ่านบัตร',body:'<div class="cardw"><div class="spin"></div>กำลังอ่านบัตร…</div>',buttons:[],onOpen:(ov,done)=>{window.HD_CARD_READER().then(v=>done({v}),err=>done({err}))}});
     if(r.err||!r.v?.cid){await info('อ่านบัตรไม่สำเร็จ','ตรวจว่าเสียบบัตรถูกด้าน และเครื่องอ่านบัตรเชื่อมต่ออยู่ แล้วกดอ่านบัตรอีกครั้ง');return}
     cid=String(r.v.cid).replace(/\D/g,'');i=D.P.findIndex((_,k)=>(pt(k).cid||'').replace(/\D/g,'')===cid);
-    if(i<0){await info('ไม่พบในทะเบียน',`ไม่พบเลขบัตร ${esc(cid)} ในทะเบียนผู้ป่วย<br>ใส่เลขประจำตัวประชาชนที่หน้าหลักก่อน`);return}
+    if(i<0){await info('ไม่พบในทะเบียน',`ไม่พบเลขบัตร ${esc(cid)} ในทะเบียนผู้ป่วย<br>ใส่เลขประจำตัวประชาชนในข้อมูลผู้ป่วยที่หน้าทะเบียนก่อน`);return}
   }else{
     const cur=S.cur!=null&&D.P[S.cur]?S.cur:null;
     const inBed=new Set(S.beds.filter(Boolean).map(b=>b.pi));
@@ -233,7 +233,7 @@ async function readCard(){
     buttons:[{label:'ตกลง',cls:'pri',value:true,cancel:true}]});
   if(formOpen){if(S.cur===i&&$('#fNameBox'))$('#fNameBox').classList.toggle('gov',p.right==='C');
     $$('.beds tbody tr').forEach(tr=>{const b=S.beds[+tr.dataset.u];if(b&&b.pi===i)$('td.nm',tr).classList.toggle('gov',green(b.right||p.right,p.hn,b.date))})}
-  else route();
+  else if(!setDirty)route();
 }
 addEventListener('hashchange',route);
 /* แถบเตือน: วันนี้ยังไม่ได้ตรวจระบบน้ำ (ต้องตรวจทุกวัน) ขึ้นทุกหน้ายกเว้นหน้าระบบน้ำ */
@@ -241,7 +241,8 @@ let wGoToday=false;
 function waterAlert(p){let wa=$('#wAlert');const need=p!=='water'&&!S.water[TODAY];
   if(!need){wa&&wa.remove();return}
   if(!wa){wa=document.createElement('div');wa.id='wAlert';wa.setAttribute('role','status');$('#main').before(wa)}
-  wa.innerHTML='<span><b>วันนี้ยังไม่ได้ตรวจระบบน้ำ</b> ต้องตรวจทุกวัน</span><button class="btn sm" type="button">ไปตรวจระบบน้ำ</button>';
+  wa.innerHTML='<span><b>วันนี้ยังไม่ได้ตรวจระบบน้ำ</b> ต้องตรวจทุกวัน</span>'+(p==='home'?'':'<button class="btn sm" type="button">ไปตรวจระบบน้ำ</button>');
+  if(p==='home')return;
   $('button',wa).onclick=()=>{wGoToday=true;go('water')}}
 function route(){
   let h=location.hash.slice(1);
@@ -249,12 +250,12 @@ function route(){
   const [p,t]=h.split('/');
   $$('#prog [data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===p));
   $('#cfgBtn').classList.toggle('on',p==='set');setDirty=false;
-  $('#pickBtn').classList.toggle('hide',p!=='hd'&&p!=='home');
-  $('#cardBtn').classList.toggle('hide',!['hd','home','reg'].includes(p));
+  $('#pickBtn').classList.toggle('hide',p!=='hd');
+  $('#cardBtn').classList.toggle('hide',!['hd','reg'].includes(p));
   head();
   if(p!=='hd')$('#main').classList.remove('fit');
   if(p==='home'){$('#pageTtl').textContent='หน่วยไตเทียม';renderHome()}
-  else if(p==='reg'){$('#pageTtl').textContent='ทะเบียนผู้ป่วย';renderReg()}
+  else if(p==='reg'){$('#pageTtl').textContent='ทะเบียนผู้ป่วย';if(t==='p'&&regPt!=null&&D.P[regPt])renderPt();else renderReg()}
   else if(p==='set'){$('#pageTtl').textContent='ตั้งค่า';renderSet(t)}
   else if(p==='stock'){$('#pageTtl').textContent='สต็อก';renderStock()}
   else if(p==='water'){$('#pageTtl').textContent='ระบบน้ำ';wDay=wGoToday?TODAY:null;wGoToday=false;renderWater()}
@@ -314,9 +315,8 @@ addEventListener('resize',()=>requestAnimationFrame(fitRows));
 /* ----- เลือกผู้ป่วย: ตารางรายชื่อแทรกขึ้นด้านบน เลือกแล้วยุบหาย (โปรแกรมเดิม) ----- */
 let pendPick=null;
 function pickPatient(toBed){
-  const onHome=!!$('#main .home');
-  if(!onHome&&location.hash!=='#hd/cur'){pendPick={toBed};go('hd/cur');return}
-  const busy=new Set(onHome?[]:S.beds.filter(Boolean).map(b=>b.pi));
+  if(location.hash!=='#hd/cur'){pendPick={toBed};go('hd/cur');return}
+  const busy=new Set(S.beds.filter(Boolean).map(b=>b.pi));
   const doneToday=new Set(S.recs.filter(r=>r.date===TODAY).map(r=>r.pi));
   let sel=null;const box=$('#topArea');
   box.innerHTML=`<div class="fpanel pick">
@@ -330,14 +330,14 @@ function pickPatient(toBed){
     <div class="pkm">
       <div style="flex:1;min-width:0"><label class="f search">ค้นหาชื่อหรือ HN<input class="in" id="pq" autocomplete="off" placeholder="พิมพ์ชื่อหรือ HN แล้วกด Enter"></label>
         <div class="tw mt2" id="ptw"><table class="g"><thead><tr><th>hreg</th><th>hn</th><th>name</th><th>flag</th><th>T</th><th>last sess</th><th class="c">u</th><th class="c">sh</th><th class="n">BF</th><th class="c">PT</th><th>Date Eff</th><th>Date Exp</th></tr></thead><tbody id="plist"></tbody></table></div></div>
-      <div class="pkb"><button class="btn pri" id="pOk" type="button" disabled>${onHome?'เลือก':'รับผู้ป่วย'}</button><button class="btn" id="pClose" type="button">ปิด</button></div>
+      <div class="pkb"><button class="btn pri" id="pOk" type="button" disabled>รับผู้ป่วย</button><button class="btn" id="pClose" type="button">ปิด</button></div>
     </div></div>`;
   const list=()=>{const q=$('#pq').value.trim().toLowerCase(),rt=$('#prt').value,ls=$('[name=pls]:checked').value;
     return D.P.map((_,i)=>pt(i)).filter(p=>$('#pg1').checked&&p.status==='active'&&!busy.has(p.i))
     .filter(p=>!q||p.hn.includes(q)||p.name.toLowerCase().includes(q)).filter(p=>!rt||p.right===rt)
     .filter(p=>{if(!ls)return true;const l=lastSess(p.i);if(!l)return true;const d=(new Date(TODAY)-new Date(l))/864e5;return ls==='1'?d>30:ls==='6'?d>182:d>365})
     .sort((a,b)=>(lastSess(b.i)||'').localeCompare(lastSess(a.i)||'')||a.hn.localeCompare(b.hn))};
-  const take=i=>{if(onHome){S.cur=i;save();head();renderHome();return}let u=toBed!=null&&!S.beds[toBed]?toBed:S.beds.findIndex(b=>!b);
+  const take=i=>{let u=toBed!=null&&!S.beds[toBed]?toBed:S.beds.findIndex(b=>!b);
     if(u<0){S.nBeds++;S.beds.push(null);u=S.nBeds-1}
     const last=S.recs.filter(x=>x.pi===i).sort((a,b)=>b.date.localeCompare(a.date))[0]||{};
     S.beds[u]={pi:i,date:TODAY,shift:last.shift||1,tS:'',tE:'',wPre:null,wPost:null,sPre:'',dPre:'',sPost:'',dPost:'',
@@ -349,7 +349,7 @@ function pickPatient(toBed){
     $$('#plist tr[data-i]').forEach(tr=>{tr.onclick=()=>{sel=+tr.dataset.i;$$('#plist tr').forEach(x=>x.classList.toggle('pk',x===tr));$('#pOk').disabled=false};tr.ondblclick=()=>take(+tr.dataset.i)})};
   $('#pq').oninput=draw;$('#prt').onchange=draw;$('#pg1').onchange=draw;$$('[name=pls]').forEach(r=>r.onchange=draw);
   $('#pq').onkeydown=e=>{if(e.key==='Enter'){const f=$('#plist tr[data-i]');if(f)f.click();$('#pOk').focus()}};
-  $('#pOk').onclick=()=>{if(sel!=null)take(sel)};$('#pClose').onclick=()=>onHome?renderHome():renderBeds();
+  $('#pOk').onclick=()=>{if(sel!=null)take(sel)};$('#pClose').onclick=()=>renderBeds();
   draw();fitRows();$('#pq').focus();
 }
 
@@ -671,13 +671,21 @@ function showResult(p){const r=p.result;
 /* ================= หน้าหลัก (ตามโปรแกรมเดิม: ข้อมูลผู้ป่วย ดูอย่างเดียว) ================= */
 function renderHome(){
   const i=S.cur!=null&&D.P[S.cur]?S.cur:null;
-  $('#main').innerHTML=`<div id="topArea" class="toparea"></div><div class="home">${ptBody(i)}</div>`;
-  const root=$('#main .home');ptTabs(root);enterNext(root);
-  if(i==null){$$('[data-pp] input,[data-pp] select,[data-pp] .act',root).forEach(e=>e.disabled=true);return}
+  $('#main').innerHTML=`<div class="home view">${ptBody(i)}</div>`;
+  $$('#main input,#main select,#main button').forEach(e=>e.disabled=true);
+}
+/* ข้อมูลผู้ป่วยในทะเบียน: ดูและแก้ไขได้ (#reg/p) */
+let regPt=null;
+function renderPt(){
+  const i=regPt,p=pt(i);
+  $('#main').innerHTML=`<div class="ptbar"><button class="btn" id="ptBack" type="button">‹ กลับไปทะเบียน</button><span>HN <b class="num">${p.hn}</b></span><b>${esc(p.name)}</b></div><div class="home">${ptBody(i)}</div>`;
+  const root=$('#main .home');ptTabs(root);enterNext(root);setDirty=false;
+  root.oninput=root.onchange=()=>{setDirty=true};
+  $('#ptBack').onclick=async()=>{if(await leaveSet())go('reg')};
   $('#hSave').onclick=async()=>{const v=readPt(root,i);
     if(!v.name){await info('กรอกชื่อ - สกุล','ช่อง ชื่อ - สกุล ต้องไม่ว่าง');$('#fName').focus();return}
-    if(await confirmBox('บันทึก/ปรับปรุง',`บันทึกข้อมูล HN ${pt(i).hn} ${esc(v.name)}?`,'บันทึก')){storePt(i,v);renderHome()}};
-  $$('[data-out]',root).forEach(b=>b.onclick=()=>outPt(i,b.dataset.out));
+    if(await confirmBox('บันทึก/ปรับปรุง',`บันทึกข้อมูล HN ${pt(i).hn} ${esc(v.name)}?`,'บันทึก')){storePt(i,v);renderPt()}};
+  $$('[data-out]',root).forEach(b=>b.onclick=async()=>{if(await leaveSet()){renderPt();outPt(i,b.dataset.out)}});
   $('#rfPull').onclick=()=>info('ดึงข้อมูลส่งต่อ','ยังไม่เปิดใช้ ต้องเชื่อมต่อ สกส. ก่อน');
 }
 function readPt(root,i){const g=id=>($('#'+id,root)?.value||'').trim();const p=pt(i);
@@ -691,8 +699,8 @@ function readPt(root,i){const g=id=>($('#'+id,root)?.value||'').trim();const p=p
 function storePt(i,v){const p=pt(i);const o=S.pts[p.hn]||{};
   const n={...o,...v};if(n.name===D.P[i][1])delete n.name;if(n.right===RT[D.P[i][2]])delete n.right;S.pts[p.hn]=n;save();head()}
 async function outPt(i,kind){const p=pt(i);const o=S.pts[p.hn]||{};
-  if(p.status!=='active'){if(await confirmBox('รับกลับเข้ารักษา',`รับ HN ${p.hn} ${esc(p.name)} กลับเข้ารักษา?`,'รับเข้ารักษา')){S.pts[p.hn]={...o,status:'active'};save();renderHome()}return}
-  if(await confirmBox(kind,`${kind} HN ${p.hn} ${esc(p.name)}?<br><span class="muted">ชื่อจะไม่ขึ้นในรายชื่อเลือกผู้ป่วย ข้อมูลเดิมยังอยู่ในทะเบียน</span>`,kind,true)){S.pts[p.hn]={...o,status:'out',outType:kind,outD:TODAY};save();renderHome()}}
+  if(p.status!=='active'){if(await confirmBox('รับกลับเข้ารักษา',`รับ HN ${p.hn} ${esc(p.name)} กลับเข้ารักษา?`,'รับเข้ารักษา')){S.pts[p.hn]={...o,status:'active'};save();renderPt()}return}
+  if(await confirmBox(kind,`${kind} HN ${p.hn} ${esc(p.name)}?<br><span class="muted">ชื่อจะไม่ขึ้นในรายชื่อเลือกผู้ป่วย ข้อมูลเดิมยังอยู่ในทะเบียน</span>`,kind,true)){S.pts[p.hn]={...o,status:'out',outType:kind,outD:TODAY};save();renderPt()}}
 
 /* ================= ทะเบียน ================= */
 let regTab='reg';
@@ -736,7 +744,7 @@ async function admit(){
 /* เพิ่มผู้ป่วยใหม่ที่ไม่อยู่ในระบบเบิก (โปรแกรมเดิม: เพิ่มผู้ป่วยนอกระบบ) */
 async function newPatient(hn0=''){
   const RC={C:'COCD',S:'SOCD',U:'UC',X:'CASH'};
-  const v=await ask({title:'เพิ่มผู้ป่วยใหม่',body:`<p class="muted" style="margin:0 0 8px">ผู้ป่วยที่ยังไม่อยู่ในทะเบียน เช่น จ่ายเอง หรือสิทธิ์อื่นๆ ข้อมูลอื่นกรอกต่อที่หน้าหลัก</p>
+  const v=await ask({title:'เพิ่มผู้ป่วยใหม่',body:`<p class="muted" style="margin:0 0 8px">ผู้ป่วยที่ยังไม่อยู่ในทะเบียน เช่น จ่ายเอง หรือสิทธิ์อื่นๆ ข้อมูลอื่นกรอกต่อได้หลังเพิ่มแล้ว</p>
     <label class="f">HN *<input class="in num" id="nH" value="${esc(hn0)}" inputmode="numeric" autofocus></label>
     <label class="f mt2">ชื่อ - สกุล *<input class="in" id="nN"></label>
     <label class="f mt2">เลขประจำตัวประชาชน<input class="in num" id="nC" inputmode="numeric" maxlength="17"></label>
@@ -751,7 +759,7 @@ async function newPatient(hn0=''){
   if(!v)return;
   const row=[v.hn,v.name,RC[v.right],'active'];S.newP=S.newP||[];S.newP.push(row);D.P.push(row);
   S.pts[v.hn]={...(S.pts[v.hn]||{}),name:v.name,right:v.right,cid:v.cid,sex:v.sex,status:'active',addAt:TODAY};save();
-  await info('เพิ่มผู้ป่วยแล้ว',`HN <b>${esc(v.hn)}</b> ${esc(v.name)} สิทธิ์ ${rtTag(v.right)} ${RTN[v.right]}<br>กรอกข้อมูลอื่นต่อที่หน้าหลัก แล้วรับเข้าเตียงได้จาก เลือกผู้ป่วย`);
+  await info('เพิ่มผู้ป่วยแล้ว',`HN <b>${esc(v.hn)}</b> ${esc(v.name)} สิทธิ์ ${rtTag(v.right)} ${RTN[v.right]}<br>กรอกข้อมูลอื่นต่อในหน้าถัดไป แล้วรับเข้าเตียงได้จาก เลือกผู้ป่วย`);
   ptForm(D.P.length-1);
 }
 const CM=['วินิจฉัย acute MI หรือ unstable angina','ทำ Coronary angioplasty หรือ CABG','วินิจฉัย Cerebrovascular accident','วินิจฉัย PVD หรือทำ amputation','วินิจฉัย Congestive heart failure','วินิจฉัย hypertension หรือได้รับยารักษา','วินิจฉัยเบาหวาน หรือได้รับการรักษา','วินิจฉัย COPD','วินิจฉัย Asthma','วินิจฉัย Pulmonary tuberculosis','วินิจฉัยมะเร็ง','วินิจฉัย Cirrhosis','การสูบบุหรี่'];
@@ -807,8 +815,8 @@ function ptBody(i){
     </div>`;
 }
 const ptTabs=root=>$$('#ptT button',root).forEach(b=>b.onclick=()=>{$$('#ptT button',root).forEach(x=>x.classList.toggle('on',x===b));$$('[data-pp]',root).forEach(x=>x.classList.toggle('hide',x.dataset.pp!==b.dataset.p))});
-/* คลิกชื่อในทะเบียน: เปิดที่หน้าหลัก แบบโปรแกรมเดิม */
-function ptForm(i){S.cur=i;save();go('home')}
+/* คลิกชื่อในทะเบียน: เปิดข้อมูลในหน้าทะเบียน */
+function ptForm(i){regPt=i;go('reg/p')}
 
 /* ================= ระบบน้ำ: ตารางตรวจสอบระบบน้ำบริสุทธิ์ (ตามแบบฟอร์มกระดาษ PRETREATMENT / ระบบ RO) =================
    ชนิดช่อง: n ตัวเลข, io แรงดันเข้า/ออก, drop:<io> แรงดันลด = เข้า − ออก (คิดให้), calc:<สูตร>, ok:<ดี>/<ไม่ดี> */
@@ -1012,7 +1020,7 @@ const USEC=[
  ['S','ระบบผลิตน้ำบริสุทธิ์',T('บริษัทผู้ติดตั้ง|วันที่ติดตั้ง:d|บริษัทผู้ดูแลระบบปัจจุบัน|วันสิ้นสุดสัญญา:d|แหล่งน้ำดิบ|ระบุแหล่งน้ำอื่น ๆ|Chlorination unit:yn|Antiscalant:yn|Softener:yn|Activated carbon 2 ถัง:yn|ระบบ (ใส่ได้มากกว่า 1):a|จำนวน loop:n|จำนวนหัวจ่ายในห้องฟอกเลือด:n|จำนวนหัวจ่ายที่ต่อกับเครื่อง:n|จำนวนอ่างล้างตัวกรอง:n|จำนวนอ่างเตรียมตัวกรอง:n|จำนวนเครื่องล้างตัวกรองอัตโนมัติ:n|ต่อท่อน้ำออกนอกหน่วย เช่น ICU:yn|ระบบผลิตน้ำยาไตเทียมเข้มข้น:yn|ใช้ตัวกรองซ้ำ:yn|น้ำยาที่ใช้|ระบุน้ำยาอื่น ๆ|การเตรียม dialysate part|ระบบบำบัดน้ำเสีย:yn|รายละเอียดระบบ:a')]];
 let setDirty=false,setTab='unit',setSec='A';
 async function leaveSet(){if(!setDirty)return true;
-  const ok=await ask({title:'ยังไม่ได้บันทึก',body:'ข้อมูลที่แก้ในหน้าตั้งค่ายังไม่ได้บันทึก ถ้าออกตอนนี้ที่แก้ไว้จะหายไป',buttons:[{label:'กลับไปแก้ต่อ',value:false,cancel:true},{label:'ทิ้งการแก้ไข',cls:'red',value:true}]});
+  const ok=await ask({title:'ยังไม่ได้บันทึก',body:'ข้อมูลที่แก้ในหน้านี้ยังไม่ได้บันทึก ถ้าออกตอนนี้ที่แก้ไว้จะหายไป',buttons:[{label:'กลับไปแก้ต่อ',value:false,cancel:true},{label:'ทิ้งการแก้ไข',cls:'red',value:true}]});
   if(ok)setDirty=false;return !!ok}
 const SETT={unit:'ข้อมูลหน่วย',docs:'แพทย์และยา',rate:'อัตราเบิก',backup:'สำรองข้อมูล'};
 function renderSet(t){

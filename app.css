@@ -729,3 +729,13 @@ body.printrep,html:has(body.printrep){background:#fff!important}
 }
 @media (max-width:560px){.sfld{grid-template-columns:minmax(0,1fr)}.stabs button{flex:1;padding:0 4px;font-size:14px}.scard{padding:12px}}
 .sfld+.srep,.sfld+#uAdd,.sfld+.muted{margin-top:14px}
+
+/*b180 หน้าหลักดูอย่างเดียว ช่องสีเทา กดอะไรไม่ได้ · ข้อมูลผู้ป่วยแก้ในทะเบียน */
+.home.view{cursor:default}
+.home.view .in,.home.view .in:disabled{background:#E9EDF1;border-color:#C3CCD6;color:#1E293B;-webkit-text-fill-color:#1E293B;opacity:1;cursor:default}
+.home.view .in::placeholder{-webkit-text-fill-color:#5B6877}
+.home.view button,.home.view input,.home.view select,.home.view .bednat,.home.view label{pointer-events:none}
+.home.view .bedbtn,.home.view .bednat{display:none}
+.home.view .act:disabled{background:#E9EDF1;border-color:#C3CCD6;color:#5B6877;opacity:1}
+.home.view .tabs button:disabled{opacity:1}
+.ptbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:10px;font-size:17px}
