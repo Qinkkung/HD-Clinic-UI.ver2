@@ -1023,12 +1023,12 @@ let setDirty=false,setTab='unit',setSec='A';
 async function leaveSet(){if(!setDirty)return true;
   const ok=await ask({title:'ยังไม่ได้บันทึก',body:'ข้อมูลที่แก้ในหน้านี้ยังไม่ได้บันทึก ถ้าออกตอนนี้ที่แก้ไว้จะหายไป',buttons:[{label:'กลับไปแก้ต่อ',value:false,cancel:true},{label:'ทิ้งการแก้ไข',cls:'red',value:true}]});
   if(ok)setDirty=false;return !!ok}
-const SETT={unit:'ข้อมูลหน่วย',docs:'แพทย์และยา',rate:'อัตราเบิก',backup:'สำรองข้อมูล'};
+const SETT={unit:'ข้อมูลหน่วย',docs:'แพทย์และยา',rate:'อัตราเบิก',pkg:'แพ็คเกจ',backup:'สำรองข้อมูล'};
 function renderSet(t){
   if(SETT[t])setTab=t;
   $('#main').innerHTML=`<div class="tabs stabs">${Object.entries(SETT).map(([k,l])=>`<button type="button" data-st="${k}" class="${k===setTab?'on':''}">${l}</button>`).join('')}</div><div class="sheet"><div class="uline"><span>หน่วยที่ใช้งานอยู่ HCode</span><b class="num">${esc(S.hcode||'-')}</b><span>${esc(S.hcodeName||'')}</span></div><div id="setB"></div></div>`;
   $$('[data-st]').forEach(b=>b.onclick=async()=>{if(b.dataset.st!==setTab&&await leaveSet()){setTab=b.dataset.st;renderSet()}});
-  setDirty=false;({unit:setUnit,docs:setDocs,rate:setRate,backup:setBackup})[setTab]();
+  setDirty=false;({unit:setUnit,docs:setDocs,rate:setRate,pkg:setPkg,backup:setBackup})[setTab]();
 }
 const saved=m=>{const e=$('#setMsg');if(e)e.innerHTML=`<span class="durok">✓ ${m}</span>`};
 function setUnit(){
@@ -1105,6 +1105,39 @@ function setRate(){
     if(bad){await info('ยังบันทึกไม่ได้','อัตราเบิกต้องเป็นตัวเลข 0 ขึ้นไป');bad.focus();return}
     if(!await confirmBox('บันทึกอัตราเบิก','ยอดเบิกในฟอร์มและรายงานจะคิดด้วยอัตราใหม่','บันทึก'))return;
     S0().fee=o;applyFee();save();setDirty=false;setRate();saved('บันทึกแล้ว')};
+}
+/* แพ็คเกจ: แต่ละหน่วยเลือกและต่ออายุเอง เก็บแยกตาม HCode ใน S.units[hcode].pkg={t,cyc,from,to,auto}
+   ยังไม่มีราคา ยังไม่ผูกกับการชำระเงิน และยังไม่ปิดเมนูตามแพ็คเกจ */
+const PKGS=[
+ {id:'p1',n:'เริ่มต้น',cases:300,f:['บันทึก HD และตารางเตียง','ทะเบียนผู้ป่วย','บันทึกรวม และการรับส่งข้อมูล']},
+ {id:'p2',n:'มาตรฐาน',cases:800,f:['ทุกอย่างในแพ็คเกจเริ่มต้น','สต็อกยาและเวชภัณฑ์','ระบบน้ำ พร้อมกราฟ']},
+ {id:'p3',n:'เต็มรูปแบบ',cases:0,f:['ทุกอย่างในแพ็คเกจมาตรฐาน','ไม่จำกัดจำนวนเคส']}];
+let pkCyc='m';
+const cycT=c=>c==='y'?'รายปี':'รายเดือน';
+const addCyc=(d,c)=>{const [y,m,k]=d.split('-').map(Number);const t=new Date(y,m-1+(c==='y'?12:1),1);const z=new Date(t.getFullYear(),t.getMonth()+1,0).getDate();t.setDate(Math.min(k,z));return iso(t)};
+function setPkg(){
+  const u=S0(),P=u.pkg;
+  if(P&&P.auto&&P.to<TODAY){while(P.to<TODAY)P.to=addCyc(P.to,P.cyc);save()}
+  const end=P&&P.to<TODAY,cur=P&&PKGS.find(x=>x.id===P.t);
+  const used=S.recs.filter(r=>r.hcode===S.hcode&&r.date.slice(0,7)===TODAY.slice(0,7)).length;
+  const lim=cur?.cases,over=lim&&used>lim;
+  $('#setB').innerHTML=`<div class="scard pkcur"><div><span class="muted">แพ็คเกจของหน่วยนี้</span><h3>${cur?esc(cur.n):'ยังไม่ได้เลือกแพ็คเกจ'}</h3>${!cur?'<span class="muted">เลือกแพ็คเกจด้านล่าง</span>':end?'<span class="bad">✕ หมดอายุแล้ว</span>':'<span class="durok">✓ ใช้งานอยู่</span>'}</div>
+    ${cur?`<dl><div><dt>รอบ</dt><dd>${cycT(P.cyc)}</dd></div><div><dt>เริ่มใช้</dt><dd class="num">${th(P.from)}</dd></div><div><dt>${end?'หมดอายุเมื่อ':P.auto?'ต่ออายุครั้งถัดไป':'ใช้ได้ถึง'}</dt><dd class="num">${th(P.to)}</dd></div><div><dt>เคสเดือนนี้</dt><dd class="num">${used}${lim?' / '+lim:' (ไม่จำกัด)'}${over?' <span class="bad">⚠ เกินจำนวน</span>':''}</dd></div></dl>
+    <div class="pkact"><button type="button" class="btn" id="pkR">ต่ออายุ</button>${end?'':`<button type="button" class="btn" id="pkA">${P.auto?'ปิดต่ออายุอัตโนมัติ':'เปิดต่ออายุอัตโนมัติ'}</button>`}</div>`:''}</div>
+    <div class="pkhd"><h3>เลือกแพ็คเกจ</h3><div class="rad" role="radiogroup" aria-label="รอบการใช้งาน">${['m','y'].map(c=>`<label><input type="radio" name="pkC" value="${c}" ${pkCyc===c?'checked':''}>${cycT(c)}</label>`).join('')}</div></div>
+    <div class="pkg3">${PKGS.map(x=>{const me=cur&&cur.id===x.id&&!end,same=me&&P.cyc===pkCyc;return `<div class="scard pkc ${me?'me':''}"><h3>${x.n}</h3><p class="pkn2"><b class="num">${x.cases||'ไม่จำกัด'}</b> ${x.cases?'เคส/เดือน':'เคส'}</p><ul>${x.f.map(t=>`<li>${t}</li>`).join('')}</ul><button type="button" class="btn ${same?'':'pri'}" data-pk="${x.id}" ${same?'disabled':''}>${same?'✓ ใช้แพ็คเกจนี้อยู่':me?'เปลี่ยนเป็น'+cycT(pkCyc):cur&&!end?'เปลี่ยนเป็นแพ็คเกจนี้':'เลือกแพ็คเกจนี้'}</button></div>`}).join('')}</div>
+    <p class="muted mt2">ยังไม่กำหนดราคา และยังไม่มีการเรียกเก็บเงินในระบบ</p><span id="setMsg" role="status"></span>`;
+  const done=m=>{save();setPkg();saved(m)};
+  $$('[name=pkC]').forEach(r=>r.onchange=()=>{pkCyc=r.value;setPkg();$(`[name=pkC][value=${pkCyc}]`).focus()});
+  $$('[data-pk]').forEach(b=>b.onclick=async()=>{const x=PKGS.find(k=>k.id===b.dataset.pk),c=pkCyc,to=addCyc(TODAY,c),ch=cur&&!end;
+    if(!await confirmBox(ch?'เปลี่ยนแพ็คเกจ':'เลือกแพ็คเกจ',`<b>${x.n}</b> ${cycT(c)}<br>เริ่มใช้ ${th(TODAY)} · ต่ออายุอัตโนมัติ ${th(to)}`,ch?'เปลี่ยนแพ็คเกจ':'เลือกแพ็คเกจ'))return;
+    u.pkg={t:x.id,cyc:c,from:TODAY,to,auto:true};done(ch?'เปลี่ยนแพ็คเกจแล้ว':'เลือกแพ็คเกจแล้ว')});
+  if(!cur)return;
+  $('#pkR').onclick=async()=>{const to=addCyc(end?TODAY:P.to,P.cyc);
+    if(!await confirmBox('ต่ออายุแพ็คเกจ',`<b>${cur.n}</b> ต่ออีก ${P.cyc==='y'?'1 ปี':'1 เดือน'}<br>ใช้ได้ถึง ${th(to)}`,'ต่ออายุ'))return;
+    if(end)P.from=TODAY;P.to=to;done('ต่ออายุแล้ว')};
+  if($('#pkA'))$('#pkA').onclick=async()=>{if(P.auto&&!await confirmBox('ปิดต่ออายุอัตโนมัติ',`แพ็คเกจใช้ได้ถึง ${th(P.to)} แล้วจะหมดอายุ กลับมาต่ออายุเองได้ทุกเมื่อ`,'ปิดต่ออายุ'))return;
+    P.auto=!P.auto;done(P.auto?'เปิดต่ออายุอัตโนมัติแล้ว':'ปิดต่ออายุอัตโนมัติแล้ว')};
 }
 function setBackup(){
   $('#setB').innerHTML=`<div class="stwo"><div class="scard"><h3>ดาวน์โหลดการตั้งค่า</h3><p>ไฟล์มีข้อมูลหน่วย (A–S) แพทย์ และอัตราเบิก เก็บสำเนาไว้นอกเครื่องด้วย เช่น แฟลชไดรฟ์</p><div class="warn">⚠ ไฟล์นี้เก็บเฉพาะการตั้งค่า ไม่มีรายการฟอก ทะเบียนผู้ป่วย สต็อก และระบบน้ำ</div><button type="button" class="btn mt" id="bD">ดาวน์โหลด</button></div>

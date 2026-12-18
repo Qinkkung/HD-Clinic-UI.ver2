@@ -743,3 +743,18 @@ body.printrep,html:has(body.printrep){background:#fff!important}
 /*b190 ทะเบียน: รายชื่อดูอย่างเดียว */
 #rl.ro tr,#rl.ro td{cursor:default}
 #rl.ro tr:hover td{filter:none}
+
+/*b200 config: แพ็คเกจ */
+.pkcur{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center}
+.pkcur h3{margin:2px 0;font-size:20px}
+.pkcur dl{display:flex;flex-wrap:wrap;gap:8px 28px;margin:0;flex:1}
+.pkcur dt{color:#465465;font-size:14px}.pkcur dd{margin:0;font-weight:600}
+.pkact{display:flex;flex-wrap:wrap;gap:8px}
+.pkhd{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between;margin:18px 0 10px}.pkhd h3{margin:0}
+.pkg3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.pkc{display:flex;flex-direction:column}
+.pkc.me{border-color:var(--pri);background:#F3F7FC}
+.pkn2{margin:4px 0 8px}.pkn2 b{font-size:24px}
+.pkc ul{margin:0 0 16px;padding-left:20px;flex:1}.pkc li{margin:4px 0}
+.pkc .btn{width:100%}.pkc .btn:disabled{opacity:1;color:#1E5A35;background:#E4F2E9;border-color:#A5CDB4}
+@media (max-width:767px){.pkg3{grid-template-columns:1fr}}
