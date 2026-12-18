@@ -593,3 +593,7 @@ body.printrep,html:has(body.printrep){background:#fff!important}
 .wgc .ax{font-size:12px;fill:#6A7682}
 .wgc .pv{font-size:13px;font-weight:600;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
 .wgc .pvo{fill:#B93B2E;font-weight:700}
+
+/*b154 ป้ายหน่วยจากการสแกน QR */
+.top .unitb{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 12px;border-radius:16px;background:#E3EEFA;color:#174C88;font-size:14px;white-space:nowrap;border:1px solid #BFD3EA}
+.top .unitb b{font-weight:700}

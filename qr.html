@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QR เข้าใช้งานแต่ละหน่วย</title>
+<link rel="stylesheet" href="app.css?v=25">
+<style>
+  html,body{height:auto;overflow:auto}
+  body{display:block;background:var(--bg)}
+  .qrw{max-width:1100px;margin:0 auto;padding:20px}
+  .qrw h1{font-size:22px;margin:0 0 4px}
+  .qrw .lead{margin:0 0 16px;color:var(--ink2)}
+  .qrbar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:16px}
+  .qrbar .f{min-width:200px}
+  .qrs{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+  .qrc{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:16px;text-align:center;break-inside:avoid}
+  .qrc h2{font-size:20px;margin:0 0 4px}
+  .qrc .code{font-size:28px;font-weight:700;color:var(--priD);letter-spacing:1px}
+  .qrc svg{width:220px;height:auto;max-width:100%;display:block;margin:10px auto}
+  .qrc .url{font-size:12px;color:var(--ink2);word-break:break-all}
+  .qrc .acts{display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap}
+  .note{margin-top:16px;font-size:14px;color:var(--ink2)}
+  @media print{
+    @page{size:A4;margin:12mm}
+    body{background:#fff}.qrbar,.acts,.note,.lead{display:none}
+    .qrs{grid-template-columns:repeat(2,1fr)}.qrc{border:1px solid #999}
+  }
+</style>
+</head>
+<body>
+<div class="qrw">
+  <h1>QR เข้าใช้งานแต่ละหน่วย</h1>
+  <p class="lead">สแกนด้วยกล้องมือถือ ระบบจะเปิดขึ้นพร้อมรหัสหน่วย และจำหน่วยไว้ในเครื่องนั้น ข้อมูลที่บันทึกในเครื่องแยกตามหน่วย</p>
+  <div class="qrbar">
+    <label class="f">รหัสหน่วยอื่น<input class="in" id="nu" placeholder="เช่น HD-004" maxlength="24"></label>
+    <button class="btn" id="addU" type="button">สร้าง QR</button>
+    <span style="flex:1"></span>
+    <button class="btn pri" id="pr" type="button">พิมพ์</button>
+    <a class="btn" href="./">กลับเข้าระบบ</a>
+  </div>
+  <div class="qrs" id="qrs"></div>
+  <p class="note">ลิงก์ใน QR สร้างจากที่อยู่ของหน้านี้ ถ้าย้ายระบบไปที่อยู่ใหม่ ให้เปิดหน้านี้จากที่อยู่ใหม่แล้วพิมพ์ QR ใหม่</p>
+</div>
+<script src="qr.js?v=1"></script>
+<script>
+(()=>{
+  const units=['HD-001','HD-002','HD-003'];
+  const clean=s=>s.trim().toUpperCase().replace(/[^A-Z0-9ก-๙_-]/g,'').slice(0,24);
+  const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+  const link=u=>{const x=new URL('./',location.href);x.searchParams.set('unit',u);return x.href};
+  const draw=()=>{document.getElementById('qrs').innerHTML=units.map((u,i)=>`<div class="qrc">
+      <h2>หน่วยที่ ${i+1}</h2><div class="code">${esc(u)}</div>${hdQR(link(u),{px:6})}
+      <div class="url">${esc(link(u))}</div>
+      <div class="acts"><a class="btn sm" href="${esc(link(u))}" target="_blank" rel="noopener">เปิดลิงก์</a><button class="btn sm" type="button" data-cp="${esc(link(u))}">คัดลอกลิงก์</button></div></div>`).join('');
+    document.querySelectorAll('[data-cp]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.cp);b.textContent='คัดลอกแล้ว'}catch(e){b.textContent='คัดลอกไม่ได้'}setTimeout(()=>b.textContent='คัดลอกลิงก์',1500)})};
+  document.getElementById('addU').onclick=()=>{const v=clean(document.getElementById('nu').value);if(!v||units.includes(v))return;units.push(v);document.getElementById('nu').value='';draw()};
+  document.getElementById('nu').onkeydown=e=>{if(e.key==='Enter')document.getElementById('addU').click()};
+  document.getElementById('pr').onclick=()=>print();
+  draw();
+})();
+</script>
+</body>
+</html>

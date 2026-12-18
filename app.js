@@ -33,7 +33,14 @@ const DRUGS=['Hemax 4000 ui'];
 /* รายชื่อบุคลากรตั้งต้น (ชื่อกลางๆ แต่ละหน่วยเพิ่มชื่อจริงเองจาก dropdown) */
 const STAFF0=['พยาบาล A','พยาบาล B','พยาบาล C','ผู้ช่วยพยาบาล A','ผู้ช่วยพยาบาล B','เจ้าหน้าที่ระบบน้ำ A'];
 /* ---------- state ---------- */
-const KEY='hd2';
+/* หน่วย: สแกน QR เปิดลิงก์ ?unit=รหัสหน่วย ระบบจำหน่วยไว้ในเครื่อง และแยกข้อมูลในเครื่องตามหน่วย
+   (เครื่องเดียวสลับหน่วยได้ ข้อมูลไม่ปนกัน) ไม่มี ?unit และไม่เคยสแกน = ใช้ข้อมูลชุดเดิม 'hd2' */
+const UNIT=(()=>{let u=localStorage.getItem('hd2Unit')||'',scan=false;
+  const q=new URLSearchParams(location.search).get('unit');
+  if(q!=null){const c=q.trim().toUpperCase().replace(/[^A-Z0-9ก-๙_-]/g,'').slice(0,24);if(c){scan=true;u=c;localStorage.setItem('hd2Unit',u)}
+    const url=new URL(location.href);url.searchParams.delete('unit');history.replaceState(null,'',url.pathname+url.search+url.hash)}
+  return {code:u,scan}})();
+const KEY=UNIT.code?'hd2:'+UNIT.code:'hd2';
 let S;
 /* เริ่มต้นว่าง: ไม่มีรายการฟอก รอบส่ง Hct สต็อก หรือบันทึกระบบน้ำ มีแค่ทะเบียนผู้ป่วยของหน่วย (data.js) และชื่อรายการสต็อก */
 function seed(){
@@ -154,9 +161,11 @@ function enterNext(root){root.addEventListener('keydown',e=>{
 /* ---------- หัวหน้าจอ ---------- */
 function tick(){const d=new Date();$('#dNow').textContent=th(iso(d));$('#tNow').textContent=pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())}
 setInterval(tick,1000);tick();
-function head(){ $('#hcode').textContent=S.hcode||''; $('#curHn').textContent=S.cur!=null&&D.P[S.cur]?pt(S.cur).hn:''; }
+function head(){ let ub=$('#unitB');if(UNIT.code&&!ub){ub=document.createElement('span');ub.id='unitB';ub.className='unitb';$('.top .cfg').after(ub)}
+  if(ub)ub.innerHTML='หน่วย <b>'+esc(UNIT.code)+'</b>';
+  $('#hcode').textContent=S.hcode||''; $('#curHn').textContent=S.cur!=null&&D.P[S.cur]?pt(S.cur).hn:''; }
 $('#cfgBtn').onclick=async()=>{
-  const v=await ask({title:'config',body:`<label class="f">รหัสหน่วยบริการ (HCode)<input class="in" id="cfH" value="${esc(S.hcode)}" inputmode="numeric" autofocus></label>
+  const v=await ask({title:'config',body:`${UNIT.code?`<div class="ok" style="margin-bottom:10px">เครื่องนี้ใช้งานเป็น <b>หน่วย ${esc(UNIT.code)}</b> (จากการสแกน QR) ข้อมูลในเครื่องแยกตามหน่วย สแกน QR ของหน่วยอื่นเพื่อสลับหน่วย</div>`:''}<label class="f">รหัสหน่วยบริการ (HCode)<input class="in" id="cfH" value="${esc(S.hcode)}" inputmode="numeric" autofocus></label>
     <p class="muted mt">อัตราเบิกที่ใช้คิด: C ${FEE.C.fee}+ยา ${FEE.C.drug} · S ${FEE.S.fee}+ยา ${FEE.S.drug} · U ยา ${FEE.U.drug} · X ยังไม่ตั้ง</p>`,
     buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'บันทึก',cls:'pri',value:o=>$('#cfH',o).value.trim()}]});
   if(v!=null){S.hcode=v;save();head();route()}
@@ -1032,4 +1041,5 @@ async function moveStock(sign){
 /* ข้อมูลจากเครื่องอื่นในเบราว์เซอร์เดียวกัน (แท็บอื่น) อัปเดตทันที */
 addEventListener('storage',e=>{if(e.key===KEY){S=load();addNewP();if(!$('.ov'))route()}});
 route();
+if(UNIT.scan)info('สแกนสำเร็จ',`เข้าสู่ <b>หน่วย ${esc(UNIT.code)}</b> แล้ว<br>ข้อมูลที่บันทึกในเครื่องนี้แยกตามหน่วย`);
 })();
