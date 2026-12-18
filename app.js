@@ -39,11 +39,21 @@ const QRH=(()=>{const q=new URLSearchParams(location.search);const h=(q.get('hco
   const n=(q.get('name')||'').trim().slice(0,60);
   if(q.has('hcode')||q.has('name')){const u=new URL(location.href);u.searchParams.delete('hcode');u.searchParams.delete('name');history.replaceState(null,'',u.pathname+u.search+u.hash)}
   return /^\d{5}$/.test(h)?{h,n}:null})();
-const KEY='hd2';
+/* ข้อมูลแยกตามหน่วย: หน่วยละชุดใน localStorage "hd2:<HCode>" (hd2Unit = หน่วยที่ใช้งานล่าสุด)
+   ยังไม่มี HCode ใช้ "hd2" ชั่วคราว ข้อมูลชุดเดิมก่อนแยกหน่วยย้ายไปเป็นของ HCode ที่ใช้อยู่ */
+const unitKey=h=>h?'hd2:'+h:'hd2';
+const PREV=(()=>{let o=null;try{o=JSON.parse(localStorage.getItem('hd2'))}catch(e){}
+  const h=o&&/^\d{5}$/.test(o.hcode||'')?o.hcode:'';
+  if(h&&!localStorage.getItem(unitKey(h))){if(o.base===undefined)o.base=true;localStorage.setItem(unitKey(h),JSON.stringify(o));
+    const mv=(a,b)=>{const v=localStorage.getItem(a);if(v!=null){localStorage.setItem(b,v);localStorage.removeItem(a)}};
+    mv('hd2WaterPending','hd2WaterPending:'+h);mv('hd2By','hd2By:'+h);
+    localStorage.removeItem('hd2');if(!localStorage.getItem('hd2Unit'))localStorage.setItem('hd2Unit',h)}
+  return localStorage.getItem('hd2Unit')||''})();
+let KEY=unitKey(QRH?QRH.h:PREV);
 let S;
 /* เริ่มต้นว่าง: ไม่มีรายการฟอก รอบส่ง Hct สต็อก หรือบันทึกระบบน้ำ มีแค่ทะเบียนผู้ป่วยของหน่วย (data.js) และชื่อรายการสต็อก */
 function seed(){
-  return {v:2,hcode:'',nBeds:20,beds:Array(20).fill(null),recs:[],hct:{},pts:{},defSend:'Y',seq:1,
+  return {v:2,base:false,hcode:'',nBeds:20,beds:Array(20).fill(null),recs:[],hct:{},pts:{},defSend:'Y',seq:1,
     pkgs:[],log:[],sks:'',water:{},card:{},staff:STAFF0.slice(),
     stock:{items:[
       {id:'esa',nm:'Hemax 4000 ui',unit:'เข็ม',min:20,lots:[]},
@@ -58,13 +68,15 @@ function seed(){
 const USE0={bl:1,nd:1};
 const fixStock=v=>{(v.stock?.items||[]).forEach(i=>{if(i.use===undefined)i.use=USE0[i.id]??0;if(!i.kind)i.kind=i.id==='esa'?'esa':/^dz/.test(i.id)?'dz':''})};
 function load(){let old=null;try{old=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-  if(old&&old.v===2){fixStock(old);old.water=old.water||{};old.card=old.card||{};old.staff=old.staff||STAFF0.slice();return old}
+  if(old&&old.v===2){fixStock(old);old.water=old.water||{};old.card=old.card||{};old.staff=old.staff||STAFF0.slice();if(old.base===undefined)old.base=true;return old}
   /* ข้อมูลรุ่นก่อน (v1) มีรายการฟอกตั้งต้น: เริ่มใหม่ว่าง เก็บไว้แค่ HCode และรายชื่อบุคลากร */
-  const n=seed();fixStock(n);if(old){n.hcode=old.hcode||'';if(old.staff)n.staff=old.staff}return n}
+  const n=seed();fixStock(n);if(old){n.base=true;n.hcode=old.hcode||'';if(old.staff)n.staff=old.staff}return n}
 function save(){localStorage.setItem(KEY,JSON.stringify(S))}
 S=load();save();
 /* ผู้ป่วยใหม่ที่เพิ่มเอง (ไม่อยู่ในทะเบียนจาก Backup) ต่อท้ายรายชื่อ ลำดับเดิมไม่ขยับ */
-const addNewP=()=>(S.newP||[]).forEach(p=>{if(!D.P.some(q=>q[0]===p[0]))D.P.push(p)});addNewP();
+/* ทะเบียนจาก Backup (data.js) ใช้เฉพาะชุดข้อมูลเดิมที่มีมาก่อนแยกหน่วย (S.base) หน่วยใหม่เริ่มจากทะเบียนว่าง */
+const P0=D.P.slice();
+const addNewP=()=>{D.P.length=0;if(S.base)D.P.push(...P0);(S.newP||[]).forEach(p=>{if(!D.P.some(q=>q[0]===p[0]))D.P.push(p)})};addNewP();
 /* เปิดโปรแกรมใหม่: หน้าหลักว่าง ยังไม่มีผู้ป่วย (แบบโปรแกรมเดิม) */
 if(!sessionStorage.hd2open){sessionStorage.hd2open=1;S.cur=null;save()}
 
@@ -75,9 +87,16 @@ const fee=r=>FEE[r]||FEE.X;
 const S0=()=>{const k=S.hcode||'-';S.units=S.units||{};return S.units[k]=S.units[k]||{name:S.hcodeName||'',unit:{},docs:[]}};
 const FEE0=JSON.parse(JSON.stringify(FEE));
 const applyFee=()=>Object.keys(FEE0).forEach(k=>Object.assign(FEE[k],FEE0[k],(S0().fee||{})[k]||{}));
-const useUnit=(h,nm)=>{S.hcode=h;if(!(S.units||{})[h])S.hcodeName=nm||'';const u=S0();if(nm&&!u.name)u.name=nm;S.hcodeName=u.name||'';delete S.hcodeQR;applyFee()};
+/* สลับไปใช้ข้อมูลของหน่วย h (ยังไม่เคยใช้ในเครื่องนี้ = เริ่มว่าง) */
+const useUnit=(h,nm)=>{
+  if(S.hcode!==h){save();
+    if(!S.hcode&&!localStorage.getItem(unitKey(h)))localStorage.removeItem('hd2'); /* กรอก HCode ครั้งแรก: ข้อมูลที่มีอยู่เป็นของหน่วยนี้ */
+    else{KEY=unitKey(h);S=load();S.cur=null}
+    KEY=unitKey(h);S.hcode=h;addNewP()}
+  localStorage.setItem('hd2Unit',h);
+  const u=S0();if(nm&&!u.name)u.name=nm;S.hcodeName=u.name||'';applyFee();save()};
 if(S.unit||S.docs||S.fee){const u=S0();if(S.unit)u.unit=S.unit;if(S.docs)u.docs=S.docs;if(S.fee)u.fee=S.fee;delete S.unit;delete S.docs;delete S.fee}
-delete S.hcodeQR;applyFee();save();
+delete S.hcodeQR;if(QRH)useUnit(QRH.h,QRH.n);else if(S.hcode)useUnit(S.hcode);else applyFee();save();
 function claimOf(x){
   const f=fee(x.right);let hd=x.claim?(f.fee??0):0,esa=0,lab=0;
   (x.drugs||[]).forEach(d=>esa+=(f.drug??0)*(num(d.q)||0));
@@ -197,7 +216,7 @@ $('#pickBtn').onclick=()=>pickPatient();
 document.addEventListener('click',e=>{if(e.target.closest('[data-card]'))readCard()});
 document.addEventListener('change',e=>{if(e.target.name==='nd'){const z=$('#dzItem');if(z)z.classList.toggle('hide',e.target.value!=='Y')}});
 /* dropdown รายชื่อบุคลากร: เลือก "+ เพิ่มชื่อใหม่" แล้วพิมพ์ชื่อ เก็บไว้ใช้ครั้งต่อไป */
-const staffSel=(id,v)=>{v=v||localStorage.getItem('hd2By')||'';const L=S.staff.includes(v)||!v?S.staff:[...S.staff,v];
+const staffSel=(id,v)=>{v=v||localStorage.getItem('hd2By:'+S.hcode)||'';const L=S.staff.includes(v)||!v?S.staff:[...S.staff,v];
   return `<select class="in" id="${id}" data-staff><option value="">— เลือกชื่อ —</option>${L.map(n=>`<option ${n===v?'selected':''}>${esc(n)}</option>`).join('')}<option value="__new">+ เพิ่มชื่อใหม่…</option></select>`};
 document.addEventListener('change',async e=>{const sl=e.target.closest('select[data-staff]');if(!sl||sl.value!=='__new')return;
   const n=await ask({title:'เพิ่มชื่อบุคลากร',body:'<label class="f">ชื่อ - สกุล<input class="in" id="nS" autofocus></label>',
@@ -345,7 +364,7 @@ function pickPatient(toBed){
     S.cur=i;save();head();renderBeds()};
   const draw=()=>{const L=list();$('#pcnt').textContent=L.length;
     $('#plist').innerHTML=L.map(p=>{const l=lastSess(p.i);const r=S.recs.filter(x=>x.pi===p.i).sort((a,b)=>b.date.localeCompare(a.date))[0];const o=S.pts[p.hn]||{};
-      return `<tr data-i="${p.i}" class="${sel===p.i?'pk':''}"><td>${esc(S.hcode||'-')}</td><td class="num">${p.hn}</td><td class="${green(p.right,p.hn)?'gov':''}">${esc(p.name)}${doneToday.has(p.i)?' <span class="st">ฟอกวันนี้แล้ว</span>':''}</td><td></td><td></td><td class="num">${l?th(l)+' '+(r?.tS||''):''}</td><td class="c num">${r?pad(r.u+1):''}</td><td class="c">${r?r.shift:''}</td><td class="n num">${r?.bfr||''}</td><td class="c">${rtTag(p.right)}</td><td class="num">${o.hs?th(o.hs):'/ /'}</td><td class="num">${o.he?th(o.he):'/ /'}</td></tr>`}).join('')||'<tr><td colspan="12" class="empty">ไม่พบชื่อที่ค้นหา</td></tr>';
+      return `<tr data-i="${p.i}" class="${sel===p.i?'pk':''}"><td>${esc(S.hcode||'-')}</td><td class="num">${p.hn}</td><td class="${green(p.right,p.hn)?'gov':''}">${esc(p.name)}${doneToday.has(p.i)?' <span class="st">ฟอกวันนี้แล้ว</span>':''}</td><td></td><td></td><td class="num">${l?th(l)+' '+(r?.tS||''):''}</td><td class="c num">${r?pad(r.u+1):''}</td><td class="c">${r?r.shift:''}</td><td class="n num">${r?.bfr||''}</td><td class="c">${rtTag(p.right)}</td><td class="num">${o.hs?th(o.hs):'/ /'}</td><td class="num">${o.he?th(o.he):'/ /'}</td></tr>`}).join('')||`<tr><td colspan="12" class="empty">${D.P.length?'ไม่พบชื่อที่ค้นหา':'หน่วยนี้ยังไม่มีผู้ป่วย เพิ่มได้ที่หน้าทะเบียน'}</td></tr>`;
     $$('#plist tr[data-i]').forEach(tr=>{tr.onclick=()=>{sel=+tr.dataset.i;$$('#plist tr').forEach(x=>x.classList.toggle('pk',x===tr));$('#pOk').disabled=false};tr.ondblclick=()=>take(+tr.dataset.i)})};
   $('#pq').oninput=draw;$('#prt').onchange=draw;$('#pg1').onchange=draw;$$('[name=pls]').forEach(r=>r.onchange=draw);
   $('#pq').onkeydown=e=>{if(e.key==='Enter'){const f=$('#plist tr[data-i]');if(f)f.click();$('#pOk').focus()}};
@@ -723,7 +742,7 @@ function renderReg(){
   const draw=()=>{const q=$('#rq').value.trim().toLowerCase(),rr=$('#rr').value;
     const L=D.P.map((_,i)=>pt(i)).filter(p=>(!q||p.hn.includes(q)||p.name.toLowerCase().includes(q))&&(!rr||p.right===rr)&&(regTab==='reg'||p.status!=='active'));
     $('#rl').innerHTML=L.map(p=>{const l=lastSess(p.i);const r=S.recs.filter(x=>x.pi===p.i).sort((a,b)=>b.date.localeCompare(a.date))[0];const f=fee(p.right).fee;const o=S.pts[p.hn]||{};
-      return `<tr data-i="${p.i}" class="${p.status!=='active'?'out':''}"><td>${esc(S.hcode||'-')}</td><td class="num">${p.hn}</td><td class="${green(p.right,p.hn)?'gov':''}">${esc(p.name)}</td><td class="c">${p.status!=='active'?'E':''}</td><td></td><td class="num">${l?th(l)+' '+(r?.tS||''):''}</td><td class="c num">${r?pad(r.u+1):''}</td><td class="c">${r?r.shift:''}</td><td class="n num">${r?.bfr||''}</td><td class="c">${rtTag(p.right)}</td><td class="n num">${f==null?'':f}</td><td class="num">${o.upd?th(o.upd):''}</td><td class="num">${esc(o.auth||'')}</td></tr>`}).join('')||'<tr><td colspan="13" class="empty">ไม่พบชื่อที่ค้นหา</td></tr>';
+      return `<tr data-i="${p.i}" class="${p.status!=='active'?'out':''}"><td>${esc(S.hcode||'-')}</td><td class="num">${p.hn}</td><td class="${green(p.right,p.hn)?'gov':''}">${esc(p.name)}</td><td class="c">${p.status!=='active'?'E':''}</td><td></td><td class="num">${l?th(l)+' '+(r?.tS||''):''}</td><td class="c num">${r?pad(r.u+1):''}</td><td class="c">${r?r.shift:''}</td><td class="n num">${r?.bfr||''}</td><td class="c">${rtTag(p.right)}</td><td class="n num">${f==null?'':f}</td><td class="num">${o.upd?th(o.upd):''}</td><td class="num">${esc(o.auth||'')}</td></tr>`}).join('')||`<tr><td colspan="13" class="empty">${D.P.length?'ไม่พบชื่อที่ค้นหา':'หน่วยนี้ยังไม่มีผู้ป่วยในทะเบียน กด เพิ่มผู้ป่วยใหม่ เพื่อเริ่ม'}</td></tr>`;
     if(PT_EDIT)$$('#rl tr[data-i]').forEach(tr=>tr.onclick=()=>ptForm(+tr.dataset.i))};
   $('#rq').oninput=draw;$('#rr').onchange=draw;draw();
   if($('#sks'))$('#sks').onclick=async()=>{if(await confirmBox('ตรวจ สกส.','ส่งรายชื่อคนไข้ที่รับใหม่และปรับปรุงข้อมูลสิทธิ์ล่าสุดจาก สกส.','ปรับปรุงข้อมูล')){S.sks=TODAY;save();renderReg()}};
@@ -914,7 +933,7 @@ function waterDay(){
       ${bads.length?`<div class="bad mt2"><b>นอกเกณฑ์ ${bads.length} รายการ</b><br>${bads.map(name).join('<br>')}</div>`:'<div class="ok mt2">ทุกค่าอยู่ในเกณฑ์</div>'}
       ${miss.length?`<p class="muted mt2">ยังไม่ได้กรอก ${miss.length} รายการ</p>`:''}`,'ส่ง'))return;
     const keep={};Object.keys(V).forEach(k=>{if(V[k]!=='')keep[k]=V[k]});
-    S.water[wDay]={by,at:new Date().toISOString(),from:DEV(),v:keep,hcode:S.hcode};localStorage.setItem('hd2By',by);save();waterDay();$('#main').scrollTop=0};
+    S.water[wDay]={by,at:new Date().toISOString(),from:DEV(),v:keep,hcode:S.hcode};localStorage.setItem('hd2By:'+S.hcode,by);save();waterDay();$('#main').scrollTop=0};
   draw();
 }
 /* ----- กราฟรายวัน: คลอรีน ความกระด้าง Conductivity น้ำดิบ (แยกกราฟละหน่วย ไม่ใช้แกนคู่) ----- */
@@ -1061,12 +1080,11 @@ function setUnit(){
       if(id==='A'){const h=$('#uH').value.trim();
         if(!/^\d{5}$/.test(h)){await info('ยังบันทึกไม่ได้','HCode ต้องเป็นตัวเลข 5 หลัก');$('#uH').focus();return}
         if(S.hcode&&h!==S.hcode){
-          /* หน่วยที่มีข้อมูลในเครื่องแล้ว = สลับไปหน่วยนั้น, รหัสที่ยังไม่มี = แก้รหัสของหน่วยนี้ (ข้อมูลหน่วยย้ายตาม) */
-          if(S.units[h]){if(!await confirmBox('สลับหน่วย',`เปลี่ยนไปใช้หน่วย <b class="num">${esc(h)}</b> ${esc(S.units[h].name||'')} ที่มีข้อมูลในเครื่องนี้แล้ว? ที่แก้ค้างไว้ในหน้านี้จะไม่ถูกบันทึก`,'สลับหน่วย'))return;
-            useUnit(h);save();setDirty=false;head();renderSet();saved('สลับหน่วยแล้ว');return}
-          if(!await confirmBox('เปลี่ยน HCode',`เปลี่ยนจาก <b class="num">${esc(S.hcode)}</b> เป็น <b class="num">${esc(h)}</b>? ข้อมูลหน่วยจะย้ายไปอยู่กับรหัสใหม่ และรายการที่บันทึกต่อจากนี้จะใช้รหัสใหม่`,'เปลี่ยน'))return;
-          S.units[h]=S.units[S.hcode];delete S.units[S.hcode]}
-        S.hcode=h;S.hcodeName=S0().name=cur['ชื่อหน่วยไตเทียม']||''}
+          /* เปลี่ยนรหัส = เปิดข้อมูลของหน่วยนั้น ข้อมูลหน่วยเดิมยังอยู่ */
+          const has=!!localStorage.getItem(unitKey(h));
+          if(!await confirmBox('เปลี่ยนหน่วย',`เปลี่ยนจาก <b class="num">${esc(S.hcode)}</b> ไปใช้หน่วย <b class="num">${esc(h)}</b>?<br>${has?'จะแสดงข้อมูลของหน่วยนั้นที่มีในเครื่องนี้':'หน่วยนี้ยังไม่มีข้อมูลในเครื่อง จะเริ่มจากว่าง'}<br><span class="muted">ข้อมูลของหน่วยเดิมยังอยู่ ใส่รหัสเดิมเพื่อกลับมาได้ · ที่แก้ค้างไว้ในหน้านี้จะไม่ถูกบันทึก</span>`,'เปลี่ยนหน่วย'))return;
+          useUnit(h);setDirty=false;head();renderSet();saved('เปลี่ยนหน่วยแล้ว');return}
+        S.hcodeName=S0().name=cur['ชื่อหน่วยไตเทียม']||''}
       cur.list=cur.list.filter(r=>Object.values(r).some(Boolean));if(!rf)delete cur.list;
       S0().unit[id]=cur;save();setDirty=false;head();renderSet();saved('บันทึกแล้ว')};
   };
@@ -1120,13 +1138,13 @@ function setPkg(){
   if(P&&P.auto&&P.to<TODAY){while(P.to<TODAY)P.to=addCyc(P.to,P.cyc);save()}
   const end=P&&P.to<TODAY,cur=P&&PKGS.find(x=>x.id===P.t);
   const used=S.recs.filter(r=>r.hcode===S.hcode&&r.date.slice(0,7)===TODAY.slice(0,7)).length;
-  const lim=cur?.cases,over=lim&&used>lim;
-  $('#setB').innerHTML=`<div class="scard pkcur"><div><span class="muted">แพ็คเกจของหน่วยนี้</span><h3>${cur?esc(cur.n):'ยังไม่ได้เลือกแพ็คเกจ'}</h3>${!cur?'<span class="muted">เลือกแพ็คเกจด้านล่าง</span>':end?'<span class="bad">✕ หมดอายุแล้ว</span>':'<span class="durok">✓ ใช้งานอยู่</span>'}</div>
-    ${cur?`<dl><div><dt>รอบ</dt><dd>${cycT(P.cyc)}</dd></div><div><dt>เริ่มใช้</dt><dd class="num">${th(P.from)}</dd></div><div><dt>${end?'หมดอายุเมื่อ':P.auto?'ต่ออายุครั้งถัดไป':'ใช้ได้ถึง'}</dt><dd class="num">${th(P.to)}</dd></div><div><dt>เคสเดือนนี้</dt><dd class="num">${used}${lim?' / '+lim:' (ไม่จำกัด)'}${over?' <span class="bad">⚠ เกินจำนวน</span>':''}</dd></div></dl>
+  const lim=cur?.cases;
+  $('#setB').innerHTML=`<div class="scard pkcur"><div><span class="muted">แพ็คเกจของหน่วยนี้</span><h3>${cur?esc(cur.n):'ยังไม่ได้เลือกแพ็คเกจ'}</h3>${!cur?'<span class="durok">✓ ใช้ได้ทุกเมนูตามปกติ ไม่ต้องเลือกแพ็คเกจก่อน</span>':end?'<span class="bad">✕ หมดอายุแล้ว</span> <span class="muted">ยังใช้ได้ทุกเมนูตามปกติ</span>':'<span class="durok">✓ ใช้งานอยู่</span>'}</div>
+    ${cur?`<dl><div><dt>รอบ</dt><dd>${cycT(P.cyc)}</dd></div><div><dt>เริ่มใช้</dt><dd class="num">${th(P.from)}</dd></div><div><dt>${end?'หมดอายุเมื่อ':P.auto?'ต่ออายุครั้งถัดไป':'ใช้ได้ถึง'}</dt><dd class="num">${th(P.to)}</dd></div><div><dt>เคสเดือนนี้</dt><dd class="num">${used}${lim?' / '+lim:' (ไม่จำกัด)'}</dd></div></dl>
     <div class="pkact"><button type="button" class="btn" id="pkR">ต่ออายุ</button>${end?'':`<button type="button" class="btn" id="pkA">${P.auto?'ปิดต่ออายุอัตโนมัติ':'เปิดต่ออายุอัตโนมัติ'}</button>`}</div>`:''}</div>
     <div class="pkhd"><h3>เลือกแพ็คเกจ</h3><div class="rad" role="radiogroup" aria-label="รอบการใช้งาน">${['m','y'].map(c=>`<label><input type="radio" name="pkC" value="${c}" ${pkCyc===c?'checked':''}>${cycT(c)}</label>`).join('')}</div></div>
     <div class="pkg3">${PKGS.map(x=>{const me=cur&&cur.id===x.id&&!end,same=me&&P.cyc===pkCyc;return `<div class="scard pkc ${me?'me':''}"><h3>${x.n}</h3><p class="pkn2"><b class="num">${x.cases||'ไม่จำกัด'}</b> ${x.cases?'เคส/เดือน':'เคส'}</p><ul>${x.f.map(t=>`<li>${t}</li>`).join('')}</ul><button type="button" class="btn ${same?'':'pri'}" data-pk="${x.id}" ${same?'disabled':''}>${same?'✓ ใช้แพ็คเกจนี้อยู่':me?'เปลี่ยนเป็น'+cycT(pkCyc):cur&&!end?'เปลี่ยนเป็นแพ็คเกจนี้':'เลือกแพ็คเกจนี้'}</button></div>`}).join('')}</div>
-    <p class="muted mt2">ยังไม่กำหนดราคา และยังไม่มีการเรียกเก็บเงินในระบบ</p><span id="setMsg" role="status"></span>`;
+    <p class="muted mt2">ตอนนี้ทุกหน่วยใช้ได้ทุกเมนูไม่ว่าจะเลือกแพ็คเกจหรือไม่ · ยังไม่กำหนดราคา และยังไม่มีการเรียกเก็บเงินในระบบ</p><span id="setMsg" role="status"></span>`;
   const done=m=>{save();setPkg();saved(m)};
   $$('[name=pkC]').forEach(r=>r.onchange=()=>{pkCyc=r.value;setPkg();$(`[name=pkC][value=${pkCyc}]`).focus()});
   $$('[data-pk]').forEach(b=>b.onclick=async()=>{const x=PKGS.find(k=>k.id===b.dataset.pk),c=pkCyc,to=addCyc(TODAY,c),ch=cur&&!end;
@@ -1149,8 +1167,8 @@ function setBackup(){
     const num0=v=>v===null||(typeof v==='number'&&v>=0);
     const ok=o&&o.type==='hd2-settings'&&o.unit&&typeof o.unit==='object'&&Array.isArray(o.docs)&&(!o.fee||Object.keys(FEE0).every(k=>o.fee[k]&&num0(o.fee[k].fee)&&num0(o.fee[k].drug)));
     if(!ok){await info('เปิดไฟล์ไม่ได้','ไฟล์นี้ไม่ใช่ไฟล์การตั้งค่าที่ดาวน์โหลดจากหน้านี้');return}
-    if(!await confirmBox('กู้คืนการตั้งค่า',`HCode <b class="num">${esc(o.hcode||'-')}</b> · ข้อมูลหน่วย ${Object.keys(o.unit).length} หัวข้อ · แพทย์ ${o.docs.length} คน<br>ค่าปัจจุบันในเครื่องนี้จะถูกแทนที่`,'กู้คืน',true))return;
-    if(/^\d{5}$/.test(o.hcode||''))S.hcode=o.hcode;S.hcodeName=S0().name=String(o.hcodeName||'');S0().unit=o.unit;S0().docs=o.docs.filter(d=>d&&typeof d.n==='string');S0().fee=o.fee||undefined;applyFee();save();head();renderSet();saved('กู้คืนแล้ว')};
+    if(!await confirmBox('กู้คืนการตั้งค่า',`ใส่ให้หน่วย <b class="num">${esc(S.hcode)}</b> จากไฟล์ของ HCode <b class="num">${esc(o.hcode||'-')}</b> · ข้อมูลหน่วย ${Object.keys(o.unit).length} หัวข้อ · แพทย์ ${o.docs.length} คน<br>ค่าปัจจุบันในเครื่องนี้จะถูกแทนที่`,'กู้คืน',true))return;
+    S.hcodeName=S0().name=String(o.hcodeName||'');S0().unit=o.unit;S0().docs=o.docs.filter(d=>d&&typeof d.n==='string');S0().fee=o.fee||undefined;applyFee();save();head();renderSet();saved('กู้คืนแล้ว')};
 }
 
 /* ================= สต็อก ================= */
@@ -1211,7 +1229,7 @@ async function countStock(){
     const diff=after-before;if(diff>0){if(!i.lots.length)i.lots.push({lot:'',exp:'',q:0});i.lots.sort((a,b)=>b.exp.localeCompare(a.exp))[0].q+=diff}else{let left=-diff;i.lots.sort((a,b)=>a.exp.localeCompare(b.exp)).forEach(l=>{const t=Math.min(l.q,left);l.q-=t;left-=t})}}});
   const diffN=lines.length;
   if(!await confirmBox('ส่งผลนับไปที่คอม',diffN?`ยอดต่างจากระบบ <b>${diffN}</b> รายการ<br>${lines.map(l=>esc(its.find(i=>i.id===l.id).nm)+': '+l.before+' → '+l.after).join('<br>')}`:'ยอดตรงกับระบบทุกรายการ','ส่ง')){S=load();return}
-  localStorage.setItem('hd2By',v.by);
+  localStorage.setItem('hd2By:'+S.hcode,v.by);
   S.stock.log.unshift({at:new Date().toISOString(),type:'นับสต็อก',lines:lines.length?lines:its.map(i=>({id:i.id,before:qOf(i),after:qOf(i)})),by:v.by,from:DEV()});
   save();renderStock();
 }
@@ -1230,7 +1248,7 @@ async function moveStock(sign){
   const it=its.find(i=>i.id===v.id);
   if(sign>0){const l=it.lots.find(x=>x.lot===v.lot);if(l)l.q+=v.q;else it.lots.push({lot:v.lot,exp:v.exp,q:v.q})}
   else{let left=v.q;it.lots.sort((a,b)=>a.exp.localeCompare(b.exp)).forEach(l=>{const t=Math.min(l.q,left);l.q-=t;left-=t})}
-  localStorage.setItem('hd2By',v.by);
+  localStorage.setItem('hd2By:'+S.hcode,v.by);
   S.stock.log.unshift({at:new Date().toISOString(),type:sign>0?'รับเข้า'+(v.lot?' ล็อต '+v.lot:''):'เบิกออก ('+v.why+')',lines:[{id:v.id,q:sign*v.q}],by:v.by,from:DEV()});
   save();renderStock();
 }
@@ -1238,7 +1256,6 @@ async function moveStock(sign){
 /* ข้อมูลจากเครื่องอื่นในเบราว์เซอร์เดียวกัน (แท็บอื่น) อัปเดตทันที */
 addEventListener('storage',e=>{if(e.key===KEY){S=load();addNewP();applyFee();if(!$('.ov')&&!setDirty)route()}});
 route();
-if(QRH){const ch=S.hcode!==QRH.h;useUnit(QRH.h,QRH.n);save();head();route();
-  if(ch)info('สแกน QR Code แล้ว',`HCode <b>${esc(QRH.h)}</b>${S.hcodeName?' · '+esc(S.hcodeName):''}`)}
+if(QRH){if(PREV!==QRH.h&&!location.hash.startsWith('#water'))info('สแกน QR Code แล้ว',`HCode <b>${esc(QRH.h)}</b>${S.hcodeName?' · '+esc(S.hcodeName):''}`)}
 else needHcode();
 })();
