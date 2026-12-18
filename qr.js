@@ -1,9 +1,9 @@
-/* สร้าง QR Code (byte mode, แก้ผิด ระดับ M, เวอร์ชัน 1–10) วาดเป็น SVG ไม่ต้องใช้ไลบรารีภายนอก
+/* สร้าง QR Code (byte mode, แก้ผิด ระดับ M, เวอร์ชัน 1–15) วาดเป็น SVG ไม่ต้องใช้ไลบรารีภายนอก
    window.hdQR(ข้อความ) -> สตริง <svg> */
 (()=>{
 'use strict';
-const ECC=[0,10,16,26,18,24,16,18,22,22,26];      // ECC codewords ต่อ block (ระดับ M)
-const BLK=[0,1,1,1,2,2,4,4,4,5,5];                // จำนวน block (ระดับ M)
+const ECC=[0,10,16,26,18,24,16,18,22,22,26,30,22,22,24,24];      // ECC codewords ต่อ block (ระดับ M)
+const BLK=[0,1,1,1,2,2,4,4,4,5,5,5,8,9,9,10];                // จำนวน block (ระดับ M)
 const mul=(x,y)=>{let z=0;for(let i=7;i>=0;i--){z=(z<<1)^((z>>>7)*0x11D);z^=((y>>>i)&1)*x}return z};
 const rsDiv=n=>{const r=new Array(n).fill(0);r[n-1]=1;let root=1;for(let i=0;i<n;i++){for(let j=0;j<n;j++){r[j]=mul(r[j],root);if(j+1<n)r[j]^=r[j+1]}root=mul(root,2)}return r};
 const rsRem=(data,div)=>{const r=div.map(()=>0);for(const b of data){const f=b^r.shift();r.push(0);div.forEach((c,i)=>r[i]^=mul(c,f))}return r};
@@ -13,8 +13,8 @@ const alignPos=v=>{if(v===1)return [];const n=Math.floor(v/7)+2,size=v*4+17;cons
 
 function encode(text){
   const bytes=[...new TextEncoder().encode(text)];
-  let ver=1;for(;ver<=10;ver++){const cc=ver<10?8:16;if(4+cc+bytes.length*8<=dataCw(ver)*8)break}
-  if(ver>10)throw new Error('ข้อความยาวเกินไป');
+  let ver=1;for(;ver<=15;ver++){const cc=ver<10?8:16;if(4+cc+bytes.length*8<=dataCw(ver)*8)break}
+  if(ver>15)throw new Error('ข้อความยาวเกินไป');
   const bits=[];const put=(val,len)=>{for(let i=len-1;i>=0;i--)bits.push((val>>>i)&1)};
   put(4,4);put(bytes.length,ver<10?8:16);bytes.forEach(b=>put(b,8));
   const cap=dataCw(ver)*8;put(0,Math.min(4,cap-bits.length));while(bits.length%8)bits.push(0);
@@ -50,6 +50,7 @@ function encode(text){
   let best=0,bp=1e9;for(let m=0;m<8;m++){apply(m);fmt(m);const p=penalty();if(p<bp){bp=p;best=m}apply(m)}
   apply(best);fmt(best);return M;
 }
+window.hdQRMatrix=encode;
 window.hdQR=(text,{px=8,margin=4}={})=>{const M=encode(text),n=M.length,w=(n+margin*2)*px;let d='';
   M.forEach((r,y)=>r.forEach((c,x)=>{if(c)d+=`M${(x+margin)*px} ${(y+margin)*px}h${px}v${px}h-${px}z`}));
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${w}" width="${w}" height="${w}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`};

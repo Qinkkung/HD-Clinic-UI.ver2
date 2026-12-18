@@ -5,7 +5,7 @@
 - เว็บ: https://qinkkung.github.io/HD-Clinic-UI.ver2/
 - คู่มือ: https://qinkkung.github.io/HD-Clinic-UI.ver2/manual.html
 - บันทึกการแก้ไข (แก้อะไร หน้าไหน จุดในโค้ด): [CHANGES.md](CHANGES.md)
-- QR เข้าใช้งานแต่ละหน่วย: https://qinkkung.github.io/HD-Clinic-UI.ver2/qr.html
+- สร้าง QR Code หน่วยบริการ (สแกนแล้ว HCode ขึ้นเอง): https://qinkkung.github.io/HD-Clinic-UI.ver2/qr.html
 
 > **สถานะตอนนี้:** หน้าจอและขั้นตอนทำงานได้ครบในเบราว์เซอร์ แต่ข้อมูลเก็บใน `localStorage` ของแต่ละเครื่อง **ยังไม่มีเซิร์ฟเวอร์** มือถือกับคอมจึงยังไม่เห็นข้อมูลชุดเดียวกัน และการส่ง/รับข้อมูลกับ สกส. ยังเป็นการทำงานในเครื่อง (ดูหัวข้อ "สิ่งที่ต้องทำต่อ")
 

@@ -33,14 +33,13 @@ const DRUGS=['Hemax 4000 ui'];
 /* รายชื่อบุคลากรตั้งต้น (ชื่อกลางๆ แต่ละหน่วยเพิ่มชื่อจริงเองจาก dropdown) */
 const STAFF0=['พยาบาล A','พยาบาล B','พยาบาล C','ผู้ช่วยพยาบาล A','ผู้ช่วยพยาบาล B','เจ้าหน้าที่ระบบน้ำ A'];
 /* ---------- state ---------- */
-/* หน่วย: สแกน QR เปิดลิงก์ ?unit=รหัสหน่วย ระบบจำหน่วยไว้ในเครื่อง และแยกข้อมูลในเครื่องตามหน่วย
-   (เครื่องเดียวสลับหน่วยได้ ข้อมูลไม่ปนกัน) ไม่มี ?unit และไม่เคยสแกน = ใช้ข้อมูลชุดเดิม 'hd2' */
-const UNIT=(()=>{let u=localStorage.getItem('hd2Unit')||'',scan=false;
-  const q=new URLSearchParams(location.search).get('unit');
-  if(q!=null){const c=q.trim().toUpperCase().replace(/[^A-Z0-9ก-๙_-]/g,'').slice(0,24);if(c){scan=true;u=c;localStorage.setItem('hd2Unit',u)}
-    const url=new URL(location.href);url.searchParams.delete('unit');history.replaceState(null,'',url.pathname+url.search+url.hash)}
-  return {code:u,scan}})();
-const KEY=UNIT.code?'hd2:'+UNIT.code:'hd2';
+/* QR ของหน่วย: ลิงก์เว็บ + ?hcode=รหัส 5 หลัก (&name=ชื่อหน่วย) สแกนแล้วใส่ใน HCode และล็อกไว้ไม่ให้แก้
+   ข้อมูลอื่นไม่เปลี่ยน เมื่อต่อฐานข้อมูลจริง ให้แนบ S.hcode ไปกับทุกบันทึก ข้อมูลจึงเป็นของหน่วยนั้น */
+const QRH=(()=>{const q=new URLSearchParams(location.search);const h=(q.get('hcode')||'').replace(/\D/g,'');
+  const n=(q.get('name')||'').trim().slice(0,60);
+  if(q.has('hcode')||q.has('name')){const u=new URL(location.href);u.searchParams.delete('hcode');u.searchParams.delete('name');history.replaceState(null,'',u.pathname+u.search+u.hash)}
+  return /^\d{5}$/.test(h)?{h,n}:null})();
+const KEY='hd2';
 let S;
 /* เริ่มต้นว่าง: ไม่มีรายการฟอก รอบส่ง Hct สต็อก หรือบันทึกระบบน้ำ มีแค่ทะเบียนผู้ป่วยของหน่วย (data.js) และชื่อรายการสต็อก */
 function seed(){
@@ -161,15 +160,30 @@ function enterNext(root){root.addEventListener('keydown',e=>{
 /* ---------- หัวหน้าจอ ---------- */
 function tick(){const d=new Date();$('#dNow').textContent=th(iso(d));$('#tNow').textContent=pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())}
 setInterval(tick,1000);tick();
-function head(){ let ub=$('#unitB');if(UNIT.code&&!ub){ub=document.createElement('span');ub.id='unitB';ub.className='unitb';$('.top .cfg').after(ub)}
-  if(ub)ub.innerHTML='หน่วย <b>'+esc(UNIT.code)+'</b>';
+function head(){ let ub=$('#unitB');if(!ub){ub=document.createElement('span');ub.id='unitB';ub.className='unitb';$('.top .cfg').after(ub)}
+  ub.hidden=!S.hcode;ub.innerHTML='HCode <b>'+esc(S.hcode||'')+'</b>'+(S.hcodeName?' · '+esc(S.hcodeName):'');
   $('#hcode').textContent=S.hcode||''; $('#curHn').textContent=S.cur!=null&&D.P[S.cur]?pt(S.cur).hn:''; }
 $('#cfgBtn').onclick=async()=>{
-  const v=await ask({title:'config',body:`${UNIT.code?`<div class="ok" style="margin-bottom:10px">เครื่องนี้ใช้งานเป็น <b>หน่วย ${esc(UNIT.code)}</b> (จากการสแกน QR) ข้อมูลในเครื่องแยกตามหน่วย สแกน QR ของหน่วยอื่นเพื่อสลับหน่วย</div>`:''}<label class="f">รหัสหน่วยบริการ (HCode)<input class="in" id="cfH" value="${esc(S.hcode)}" inputmode="numeric" autofocus></label>
+  const lock=!!S.hcodeQR;
+  const v=await ask({title:'config',body:`${lock?`<div class="ok" style="margin-bottom:10px">รหัสหน่วยมาจากการสแกน QR Code จึงแก้ที่นี่ไม่ได้ ถ้าจะเปลี่ยนหน่วย ให้สแกน QR ของหน่วยนั้น</div>`:''}
+    <label class="f">รหัสหน่วยบริการ (HCode)${lock?'':' *'}<input class="in num" id="cfH" value="${esc(S.hcode)}" inputmode="numeric" maxlength="5" ${lock?'readonly':'autofocus'}></label>
+    ${S.hcodeName?`<p class="mt2" style="margin-bottom:0">ชื่อหน่วย: <b>${esc(S.hcodeName)}</b></p>`:''}
+    <div id="cfErr" class="mt2"></div>
     <p class="muted mt">อัตราเบิกที่ใช้คิด: C ${FEE.C.fee}+ยา ${FEE.C.drug} · S ${FEE.S.fee}+ยา ${FEE.S.drug} · U ยา ${FEE.U.drug} · X ยังไม่ตั้ง</p>`,
-    buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'บันทึก',cls:'pri',value:o=>$('#cfH',o).value.trim()}]});
+    buttons:lock?[{label:'ปิด',value:null,cancel:true}]:[{label:'ยกเลิก',value:null,cancel:true},{label:'บันทึก',cls:'pri',
+      check:o=>{const ok=/^\d{5}$/.test($('#cfH',o).value.trim());$('#cfErr',o).innerHTML=ok?'':'<div class="bad">HCode ต้องเป็นตัวเลข 5 หลัก</div>';return ok},
+      value:o=>$('#cfH',o).value.trim()}]});
   if(v!=null){S.hcode=v;save();head();route()}
 };
+/* ไม่มี HCode (ไม่ได้สแกน QR และยังไม่เคยกรอก) ต้องกรอกก่อนใช้งาน */
+async function needHcode(){
+  if(S.hcode)return;
+  const v=await ask({title:'กรอกรหัสหน่วยบริการ',body:`<div class="bad" style="margin-bottom:10px">ไม่พบรหัสหน่วยงานจาก QR Code กรุณากรอกรหัส HCode</div>
+    <label class="f">รหัสหน่วยบริการ (HCode) *<input class="in num" id="nhH" inputmode="numeric" maxlength="5" placeholder="ตัวเลข 5 หลัก" autofocus></label><div id="nhErr" class="mt2"></div>`,
+    onOpen:o=>{const i=$('#nhH',o);i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('.ft .btn.pri',o).click()}})},
+    buttons:[{label:'บันทึก',cls:'pri',check:o=>{const ok=/^\d{5}$/.test($('#nhH',o).value.trim());$('#nhErr',o).innerHTML=ok?'':'<div class="bad">HCode ต้องเป็นตัวเลข 5 หลัก</div>';return ok},value:o=>$('#nhH',o).value.trim()}]});
+  if(v){S.hcode=v;S.hcodeQR=false;save();head();route()}else needHcode();
+}
 
 /* ---------- เส้นทาง ---------- */
 let tabHD='cur', selDay=null, sumShowN=false;
@@ -1041,5 +1055,7 @@ async function moveStock(sign){
 /* ข้อมูลจากเครื่องอื่นในเบราว์เซอร์เดียวกัน (แท็บอื่น) อัปเดตทันที */
 addEventListener('storage',e=>{if(e.key===KEY){S=load();addNewP();if(!$('.ov'))route()}});
 route();
-if(UNIT.scan)info('สแกนสำเร็จ',`เข้าสู่ <b>หน่วย ${esc(UNIT.code)}</b> แล้ว<br>ข้อมูลที่บันทึกในเครื่องนี้แยกตามหน่วย`);
+if(QRH){const ch=S.hcode!==QRH.h;S.hcode=QRH.h;S.hcodeName=QRH.n;S.hcodeQR=true;save();head();route();
+  if(ch)info('สแกน QR Code แล้ว',`HCode <b>${esc(QRH.h)}</b>${QRH.n?' · '+esc(QRH.n):''}`)}
+else needHcode();
 })();
