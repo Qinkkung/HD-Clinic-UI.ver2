@@ -758,3 +758,7 @@ body.printrep,html:has(body.printrep){background:#fff!important}
 .pkc ul{margin:0 0 16px;padding-left:20px;flex:1}.pkc li{margin:4px 0}
 .pkc .btn{width:100%}.pkc .btn:disabled{opacity:1;color:#1E5A35;background:#E4F2E9;border-color:#A5CDB4}
 @media (max-width:767px){.pkg3{grid-template-columns:1fr}}
+
+/*b220 แถบล่าง */
+.foot{flex:none;padding:4px 12px calc(4px + env(safe-area-inset-bottom,0px));text-align:center;font-size:13px;line-height:1.4;color:#465465;background:#fff;border-top:1px solid #CBD5E1}
+@media print{.foot{display:none!important}}
