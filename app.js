@@ -44,9 +44,9 @@ const QRH=(()=>{const q=new URLSearchParams(location.search);const h=(q.get('hco
 const unitKey=h=>h?'hd2:'+h:'hd2';
 const PREV=(()=>{let o=null;try{o=JSON.parse(localStorage.getItem('hd2'))}catch(e){}
   const h=o&&/^\d{5}$/.test(o.hcode||'')?o.hcode:'';
-  if(h&&!localStorage.getItem(unitKey(h))){if(o.base===undefined)o.base=true;localStorage.setItem(unitKey(h),JSON.stringify(o));
+  if(h&&!localStorage.getItem(unitKey(h))){if(o.base===undefined)o.base=true;o.shared=true;localStorage.setItem(unitKey(h),JSON.stringify(o));
     const mv=(a,b)=>{const v=localStorage.getItem(a);if(v!=null){localStorage.setItem(b,v);localStorage.removeItem(a)}};
-    mv('hd2WaterPending','hd2WaterPending:'+h);mv('hd2By','hd2By:'+h);
+    mv('hd2By','hd2By:'+h);
     localStorage.removeItem('hd2');if(!localStorage.getItem('hd2Unit'))localStorage.setItem('hd2Unit',h)}
   return localStorage.getItem('hd2Unit')||''})();
 let KEY=unitKey(QRH?QRH.h:PREV);
@@ -90,9 +90,10 @@ const applyFee=()=>Object.keys(FEE0).forEach(k=>Object.assign(FEE[k],FEE0[k],(S0
 /* สลับไปใช้ข้อมูลของหน่วย h (ยังไม่เคยใช้ในเครื่องนี้ = เริ่มว่าง) */
 const useUnit=(h,nm)=>{
   if(S.hcode!==h){save();
-    if(!S.hcode&&!localStorage.getItem(unitKey(h)))localStorage.removeItem('hd2'); /* กรอก HCode ครั้งแรก: ข้อมูลที่มีอยู่เป็นของหน่วยนี้ */
-    else{KEY=unitKey(h);S=load();S.cur=null}
-    KEY=unitKey(h);S.hcode=h;addNewP()}
+    /* "hd2" = ข้อมูลในเครื่องที่ยังไม่มีเจ้าของ: เป็นของ HCode แรกที่กรอกเอง (ไม่ใช่จาก QR) และใช้ฐานข้อมูลน้ำกลาง (shared) */
+    if(!localStorage.getItem(unitKey(h))&&h!==(QRH&&QRH.h)&&localStorage.getItem('hd2')){KEY='hd2';S=load();localStorage.removeItem('hd2');S.shared=true}
+    else{KEY=unitKey(h);S=load()}
+    S.cur=null;KEY=unitKey(h);S.hcode=h;addNewP()}
   localStorage.setItem('hd2Unit',h);
   const u=S0();if(nm&&!u.name)u.name=nm;S.hcodeName=u.name||'';applyFee();save()};
 if(S.unit||S.docs||S.fee){const u=S0();if(S.unit)u.unit=S.unit;if(S.docs)u.docs=S.docs;if(S.fee)u.fee=S.fee;delete S.unit;delete S.docs;delete S.fee}
@@ -1081,7 +1082,7 @@ function setUnit(){
         if(!/^\d{5}$/.test(h)){await info('ยังบันทึกไม่ได้','HCode ต้องเป็นตัวเลข 5 หลัก');$('#uH').focus();return}
         if(S.hcode&&h!==S.hcode){
           /* เปลี่ยนรหัส = เปิดข้อมูลของหน่วยนั้น ข้อมูลหน่วยเดิมยังอยู่ */
-          const has=!!localStorage.getItem(unitKey(h));
+          const has=!!(localStorage.getItem(unitKey(h))||localStorage.getItem('hd2'));
           if(!await confirmBox('เปลี่ยนหน่วย',`เปลี่ยนจาก <b class="num">${esc(S.hcode)}</b> ไปใช้หน่วย <b class="num">${esc(h)}</b>?<br>${has?'จะแสดงข้อมูลของหน่วยนั้นที่มีในเครื่องนี้':'หน่วยนี้ยังไม่มีข้อมูลในเครื่อง จะเริ่มจากว่าง'}<br><span class="muted">ข้อมูลของหน่วยเดิมยังอยู่ ใส่รหัสเดิมเพื่อกลับมาได้ · ที่แก้ค้างไว้ในหน้านี้จะไม่ถูกบันทึก</span>`,'เปลี่ยนหน่วย'))return;
           useUnit(h);setDirty=false;head();renderSet();saved('เปลี่ยนหน่วยแล้ว');return}
         S.hcodeName=S0().name=cur['ชื่อหน่วยไตเทียม']||''}

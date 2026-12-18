@@ -20,7 +20,7 @@
 - เปลี่ยน HCode ใน config = ไปเปิดข้อมูลของหน่วยนั้น ข้อมูลหน่วยเดิมยังอยู่
 - แพ็คเกจ: ใช้ได้ทุกเมนูโดยไม่ต้องเลือกแพ็คเกจก่อน
 
-**จุดในโค้ด:** `app.js`: `unitKey` `PREV` `useUnit` `addNewP` · `app.js?v=38`
+**จุดในโค้ด:** `app.js`: `unitKey` `PREV` `useUnit` `addNewP` · `app.js?v=39`
 
 ---
 
