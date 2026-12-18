@@ -281,7 +281,7 @@ function route(){
   else if(p==='water'){$('#pageTtl').textContent='ระบบน้ำ';wDay=wGoToday?TODAY:null;wGoToday=false;renderWater()}
   else{$('#pageTtl').textContent='หน่วยไตเทียม';tabHD=['cur','sum','xfer'].includes(t)?t:'cur';renderHD()}
   waterAlert(p);
-  $('#main').scrollTop=0;
+  toTop();
 }
 
 /* ================= บันทึก HD ================= */
@@ -324,8 +324,11 @@ function renderBeds(){
 }
 
 /* ให้แถวเตียงยืดเต็มพื้นที่ที่เหลือของจอ (ไม่เตี้ยกว่า 26px ถ้าไม่พอจะเลื่อนในตาราง) */
+/* มือถือเลื่อนทั้งหน้า คอมเลื่อนใน #main */
+function toTop(){$('#main').scrollTop=0;window.scrollTo(0,0)}
 function fitRows(){
   const tw=$('#main.fit .tw');if(!tw)return;
+  if(innerWidth<768){tw.style.setProperty('--rowH','38px');return}
   const th=$('thead',tw).offsetHeight,n=S.nBeds;
   const h=Math.max(26,Math.min(40,Math.floor((tw.clientHeight-th-2)/n)));
   tw.style.setProperty('--rowH',h+'px');
@@ -491,7 +494,7 @@ function openForm({bed,recId}){
   $('#fCancel',ov).onclick=()=>route();
   $('#fSave',ov).onclick=()=>saveForm(ov,{bed,recId});
   if($('#fDel',ov))$('#fDel',ov).onclick=async()=>{if(await confirmBox('ลบรายการ',`ลบ <b>${esc(p.name)}</b> ออกจากเตียง ${pad(bed+1)}? ข้อมูลที่กรอกในฟอร์มนี้จะหายไป`,'ลบรายการ',true)){S.beds[bed]=null;save();route()}};
-  fitRows();$('#main').scrollTop=0;
+  fitRows();toTop();
 }
 /* บันทึกฟอร์ม: ตรวจค่า เตือน 4 ชม. ถามยืนยัน แล้วเก็บ */
 async function saveForm(ov,{bed,recId}){
@@ -729,7 +732,7 @@ function renderReg(){
   const due=new Date(S.sks||TODAY);due.setDate(due.getDate()+15);const over=!S.sks||iso(due)<=TODAY;
   $('#main').innerHTML=`<div class="tabs"><button type="button" data-r="reg" class="${regTab==='reg'?'on':''}">ทะเบียน</button><button type="button" data-r="ref" class="${regTab==='ref'?'on':''}">ผู้ป่วยส่งต่อ</button></div>
   <div class="sheet"><div class="reg ${regTab==='ref'?'one':''}"><div style="min-width:0">
-    <div class="row"><label class="f search" style="flex:1">ค้นหาชื่อหรือ HN<input class="in" id="rq" autocomplete="off" placeholder="พิมพ์ชื่อหรือ HN"></label>
+    <div class="row rsr"><label class="f search" style="flex:1">ค้นหาชื่อหรือ HN<input class="in" id="rq" autocomplete="off" placeholder="พิมพ์ชื่อหรือ HN"></label>
       <label class="f" style="width:170px">สิทธิ์<select class="in" id="rr"><option value="">ทุกสิทธิ์</option>${Object.keys(RTN).map(k=>`<option value="${k}">${k} ${RTN[k]}</option>`).join('')}</select></label>
       ${regTab==='ref'?'<button class="btn pri" id="admit" type="button" style="align-self:flex-end">รับเข้ารักษา</button>':'<button class="btn" id="newPt" type="button" style="align-self:flex-end">เพิ่มผู้ป่วยใหม่</button>'}</div>
     <div class="tw mt2"><table class="g"><thead><tr><th>hreg</th><th>hn</th><th>name</th><th>flag</th><th>T</th><th>last sess</th><th class="c">u</th><th class="c">sh</th><th class="n">BF</th><th class="c">PT</th><th class="n">payrate</th><th>Last Update</th><th>Auth Code</th></tr></thead><tbody id="rl" class="${PT_EDIT?'':'ro'}"></tbody></table></div>
@@ -743,7 +746,7 @@ function renderReg(){
   const draw=()=>{const q=$('#rq').value.trim().toLowerCase(),rr=$('#rr').value;
     const L=D.P.map((_,i)=>pt(i)).filter(p=>(!q||p.hn.includes(q)||p.name.toLowerCase().includes(q))&&(!rr||p.right===rr)&&(regTab==='reg'||p.status!=='active'));
     $('#rl').innerHTML=L.map(p=>{const l=lastSess(p.i);const r=S.recs.filter(x=>x.pi===p.i).sort((a,b)=>b.date.localeCompare(a.date))[0];const f=fee(p.right).fee;const o=S.pts[p.hn]||{};
-      return `<tr data-i="${p.i}" class="${p.status!=='active'?'out':''}"><td>${esc(S.hcode||'-')}</td><td class="num">${p.hn}</td><td class="${green(p.right,p.hn)?'gov':''}">${esc(p.name)}</td><td class="c">${p.status!=='active'?'E':''}</td><td></td><td class="num">${l?th(l)+' '+(r?.tS||''):''}</td><td class="c num">${r?pad(r.u+1):''}</td><td class="c">${r?r.shift:''}</td><td class="n num">${r?.bfr||''}</td><td class="c">${rtTag(p.right)}</td><td class="n num">${f==null?'':f}</td><td class="num">${o.upd?th(o.upd):''}</td><td class="num">${esc(o.auth||'')}</td></tr>`}).join('')||`<tr><td colspan="13" class="empty">${D.P.length?'ไม่พบชื่อที่ค้นหา':'หน่วยนี้ยังไม่มีผู้ป่วยในทะเบียน กด เพิ่มผู้ป่วยใหม่ เพื่อเริ่ม'}</td></tr>`;
+      return `<tr data-i="${p.i}" class="${p.status!=='active'?'out':''}"><td>${esc(S.hcode||'-')}</td><td class="num">${p.hn}</td><td class="${green(p.right,p.hn)?'gov':''}">${esc(p.name)}</td><td class="c">${p.status!=='active'?'E':''}</td><td></td><td class="num">${l?th(l)+' '+(r?.tS||''):''}</td><td class="c num">${r?pad(r.u+1):''}</td><td class="c">${r?r.shift:''}</td><td class="n num">${r?.bfr||''}</td><td class="c">${rtTag(p.right)}</td><td class="n num">${f==null?'':f}</td><td class="num">${o.upd?th(o.upd):''}</td><td class="num">${esc(o.auth||'')}</td></tr>`}).join('')||`<tr><td colspan="13" class="empty"><div class="rnone">${D.P.length?'ไม่พบชื่อที่ค้นหา':'หน่วยนี้ยังไม่มีผู้ป่วยในทะเบียน กด เพิ่มผู้ป่วยใหม่ เพื่อเริ่ม'}</div></td></tr>`;
     if(PT_EDIT)$$('#rl tr[data-i]').forEach(tr=>tr.onclick=()=>ptForm(+tr.dataset.i))};
   $('#rq').oninput=draw;$('#rr').onchange=draw;draw();
   if($('#sks'))$('#sks').onclick=async()=>{if(await confirmBox('ตรวจ สกส.','ส่งรายชื่อคนไข้ที่รับใหม่และปรับปรุงข้อมูลสิทธิ์ล่าสุดจาก สกส.','ปรับปรุงข้อมูล')){S.sks=TODAY;save();renderReg()}};
@@ -934,7 +937,7 @@ function waterDay(){
       ${bads.length?`<div class="bad mt2"><b>นอกเกณฑ์ ${bads.length} รายการ</b><br>${bads.map(name).join('<br>')}</div>`:'<div class="ok mt2">ทุกค่าอยู่ในเกณฑ์</div>'}
       ${miss.length?`<p class="muted mt2">ยังไม่ได้กรอก ${miss.length} รายการ</p>`:''}`,'ส่ง'))return;
     const keep={};Object.keys(V).forEach(k=>{if(V[k]!=='')keep[k]=V[k]});
-    S.water[wDay]={by,at:new Date().toISOString(),from:DEV(),v:keep,hcode:S.hcode};localStorage.setItem('hd2By:'+S.hcode,by);save();waterDay();$('#main').scrollTop=0};
+    S.water[wDay]={by,at:new Date().toISOString(),from:DEV(),v:keep,hcode:S.hcode};localStorage.setItem('hd2By:'+S.hcode,by);save();waterDay();toTop()};
   draw();
 }
 /* ----- กราฟรายวัน: คลอรีน ความกระด้าง Conductivity น้ำดิบ (แยกกราฟละหน่วย ไม่ใช้แกนคู่) ----- */

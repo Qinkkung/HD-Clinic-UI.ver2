@@ -767,3 +767,51 @@ body.printrep,html:has(body.printrep){background:#fff!important}
 .foot b{font-size:16px;font-weight:600;letter-spacing:.06em;text-transform:none;color:#fff}
 @media (max-width:767px){.foot{gap:12px;padding:7px 16px calc(7px + env(safe-area-inset-bottom,0px))}.foot span{font-size:11px;gap:8px;letter-spacing:.16em}.foot b{font-size:15px}}
 @media print{.foot{display:none!important}}
+
+/*b260 มือถือเต็มจอ: เลื่อนทั้งหน้า (Safari ย่อแถบที่อยู่เว็บได้) สีพื้นต่อเนื่องถึงขอบบนและล่าง ช่องและปุ่มพอดีจอ */
+@media screen and (max-width:767px){
+  :root{--r:8px;--gut:max(14px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))}
+  html{height:auto;background:var(--head);overflow-x:hidden;-webkit-text-size-adjust:100%}
+  html:has(body.lock){overflow:hidden}
+  body,body.lock{height:auto;min-height:100vh;min-height:100svh;overflow:visible;background:var(--head)}
+  /* หัว: ชื่อหน้า + วันเวลาบรรทัดเดียว แล้วค่อยปุ่ม */
+  .top{border-bottom:0}
+  .top .row{padding:calc(10px + env(safe-area-inset-top,0px)) var(--gut) 12px;gap:10px 8px}
+  .top .ttl{order:-2;flex:1 1 calc(100% - 170px);min-width:0;font-size:21px;overflow:hidden;text-overflow:ellipsis}
+  .top .clock{order:-1;display:flex;gap:6px;border:0;background:none;padding:0;font-size:14px;white-space:nowrap}
+  .top .sp{display:none}
+  .top .cfg .btn,.top .unitb,.top .btn.card,.top #pickBtn{height:40px}
+  .top .cfg .btn,.top .btn.card,.top #pickBtn{padding:0 10px}
+  .top .unitb{flex:1 1 0;min-width:94px;max-width:max-content;padding:0 8px;font-size:13px;display:block;line-height:38px;overflow:hidden;text-overflow:ellipsis;border-radius:var(--r)}
+  .top .btn.card{margin-left:auto}
+  /* เมนู 3 x 2 เท่ากันทุกปุ่ม */
+  .prog{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px var(--gut);background:var(--bg)}
+  .prog .btn{height:44px}
+  #wAlert{margin:0;padding:10px var(--gut);border-width:1px 0;border-radius:0;flex-wrap:nowrap}
+  #wAlert>span{flex:1;min-width:0;line-height:1.35}
+  #wAlert b{display:block}
+  #wAlert .btn{height:40px}
+  main.wrap,main.wrap.fit{flex:1 0 auto;display:block;min-height:0;overflow:visible;padding:12px var(--gut) 20px;background:var(--bg)}
+  main.wrap:has(.wbar){padding-bottom:16px}
+  .sheet{padding:12px}
+  main.fit .sheet{display:block}
+  main.fit .tw{overflow-x:auto;overflow-y:hidden}
+  main.fit .toparea{max-height:none;overflow:visible}
+  /* แตะช่องกรอกแล้ว Safari ไม่ซูมหน้า */
+  input,select,textarea,.in,select.in{font-size:16px}
+  .wbar{margin:4px -12px -12px;padding:10px 12px}
+  .dlg.wide,.dlg.mid{max-height:100dvh}
+  .dlg:not(.wide):not(.mid){width:calc(100% - 32px);max-height:calc(100dvh - 32px);border-radius:12px}
+  .dlg:not(.wide):not(.mid) .dh{border-radius:12px 12px 0 0}
+  /* ทะเบียน: ช่องค้นหาเต็มบรรทัด */
+  .rsr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end}
+  .rsr .search{grid-column:1/-1;max-width:none}
+  .rsr>label:not(.search){width:auto!important}
+  .rnone{position:sticky;left:0;width:calc(100vw - 2*var(--gut) - 46px);white-space:normal;padding:10px 0}
+  /* ลายเซ็นท้ายหน้า: สีเดียวกับหัวและขอบจอ ไม่เป็นแท่งลอย */
+  .foot{background:var(--head);color:#465E7A;padding:16px var(--gut) calc(16px + env(safe-area-inset-bottom,0px))}
+  .foot b{color:var(--headInk)}
+  .foot::before,.foot::after{background:linear-gradient(90deg,transparent,#7E97B5)}
+}
+/*b261 จอแคบ: ปุ่มบนหัวอยู่บรรทัดเดียว */
+@media screen and (max-width:389px){.top .row{column-gap:6px}.top .cfg .btn,.top .btn.card,.top #pickBtn{padding:0 7px;font-size:14px}.top .unitb{min-width:86px;padding:0 5px;font-size:12.5px}}
