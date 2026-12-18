@@ -739,3 +739,7 @@ body.printrep,html:has(body.printrep){background:#fff!important}
 .home.view .act:disabled{background:#E9EDF1;border-color:#C3CCD6;color:#5B6877;opacity:1}
 .home.view .tabs button:disabled{opacity:1}
 .ptbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:10px;font-size:17px}
+
+/*b190 ทะเบียน: รายชื่อดูอย่างเดียว */
+#rl.ro tr,#rl.ro td{cursor:default}
+#rl.ro tr:hover td{filter:none}
