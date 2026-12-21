@@ -815,3 +815,8 @@ body.printrep,html:has(body.printrep){background:#fff!important}
 }
 /*b261 จอแคบ: ปุ่มบนหัวอยู่บรรทัดเดียว */
 @media screen and (max-width:389px){.top .row{column-gap:6px}.top .cfg .btn,.top .btn.card,.top #pickBtn{padding:0 7px;font-size:14px}.top .unitb{min-width:86px;padding:0 5px;font-size:12.5px}}
+
+/*b300 ปุ่ม E ในบันทึกรวม: เขียวอ่อน (กดไม่ได้ = เทา) */
+.btn[data-e]:not(:disabled){background:#D6F0DE;border-color:#4F8F68;color:#1B5433}
+.btn[data-e]:not(:disabled):hover{background:#BFE5CB}
+.btn[data-e]:disabled{background:#EEF0F3;color:#5B6877}
