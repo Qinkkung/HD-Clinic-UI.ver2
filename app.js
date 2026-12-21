@@ -76,7 +76,9 @@ S=load();save();
 /* ผู้ป่วยใหม่ที่เพิ่มเอง (ไม่อยู่ในทะเบียนจาก Backup) ต่อท้ายรายชื่อ ลำดับเดิมไม่ขยับ */
 /* ทะเบียนจาก Backup (data.js) ใช้เฉพาะชุดข้อมูลเดิมที่มีมาก่อนแยกหน่วย (S.base) หน่วยใหม่เริ่มจากทะเบียนว่าง */
 const P0=D.P.slice();
-const addNewP=()=>{D.P.length=0;if(S.base)D.P.push(...P0);(S.newP||[]).forEach(p=>{if(!D.P.some(q=>q[0]===p[0]))D.P.push(p)})};addNewP();
+/* data.js ที่ตั้ง base:1 ใส่ทะเบียนให้ทุกหน่วย: ต่อท้ายคนที่เพิ่มเอง ลำดับเดิมจึงไม่ขยับ (ทำครั้งเดียวต่อหน่วย) */
+const addNewP=()=>{if(D.base&&!S.base&&!S.reg){const L=S.newP=S.newP||[];P0.forEach(p=>{if(!L.some(q=>q[0]===p[0]))L.push(p)});S.reg=1}
+  D.P.length=0;if(S.base)D.P.push(...P0);(S.newP||[]).forEach(p=>{if(!D.P.some(q=>q[0]===p[0]))D.P.push(p)})};addNewP();
 /* เปิดโปรแกรมใหม่: หน้าหลักว่าง ยังไม่มีผู้ป่วย (แบบโปรแกรมเดิม) */
 if(!sessionStorage.hd2open){sessionStorage.hd2open=1;S.cur=null;save()}
 
@@ -87,15 +89,17 @@ const fee=r=>FEE[r]||FEE.X;
 const S0=()=>{const k=S.hcode||'-';S.units=S.units||{};return S.units[k]=S.units[k]||{name:S.hcodeName||'',unit:{},docs:[]}};
 const FEE0=JSON.parse(JSON.stringify(FEE));
 const applyFee=()=>Object.keys(FEE0).forEach(k=>Object.assign(FEE[k],FEE0[k],(S0().fee||{})[k]||{}));
+/* ข้อมูลที่กรอกไว้ก่อนใส่รหัส ย้ายมาเป็นของหน่วย h ให้ครบ */
+const ownBy=h=>{
+  if(S.units&&S.units['-']){S.units[h]=S.units[h]||S.units['-'];delete S.units['-']}
+  S.recs.forEach(r=>{if(!r.hcode)r.hcode=h});Object.values(S.water||{}).forEach(r=>{if(r&&!r.hcode)r.hcode=h});
+  const by=localStorage.getItem('hd2By:');if(by!=null){localStorage.setItem('hd2By:'+h,by);localStorage.removeItem('hd2By:')}};
 /* สลับไปใช้ข้อมูลของหน่วย h (ยังไม่เคยใช้ในเครื่องนี้ = เริ่มว่าง) */
 const useUnit=(h,nm)=>{
   if(S.hcode!==h){save();
     /* "hd2" = ข้อมูลในเครื่องที่ยังไม่มีเจ้าของ: เป็นของ HCode แรกที่กรอกเอง (ไม่ใช่จาก QR) และใช้ฐานข้อมูลน้ำกลาง (shared) */
     if(!localStorage.getItem(unitKey(h))&&h!==(QRH&&QRH.h)&&localStorage.getItem('hd2')){KEY='hd2';S=load();localStorage.removeItem('hd2');S.shared=true;
-      /* ข้อมูลที่กรอกไว้ก่อนใส่รหัส ย้ายมาเป็นของหน่วยนี้ให้ครบ */
-      if(S.units&&S.units['-']){S.units[h]=S.units[h]||S.units['-'];delete S.units['-']}
-      S.recs.forEach(r=>{if(!r.hcode)r.hcode=h});Object.values(S.water||{}).forEach(r=>{if(r&&!r.hcode)r.hcode=h});
-      const by=localStorage.getItem('hd2By:');if(by!=null){localStorage.setItem('hd2By:'+h,by);localStorage.removeItem('hd2By:')}}
+      ownBy(h)}
     else{KEY=unitKey(h);S=load()}
     S.cur=null;KEY=unitKey(h);S.hcode=h;addNewP()}
   localStorage.setItem('hd2Unit',h);
@@ -1157,16 +1161,35 @@ function setPkg(){
   if($('#pkA'))$('#pkA').onclick=async()=>{if(P.auto&&!await confirmBox('ปิดต่ออายุอัตโนมัติ',`แพ็คเกจใช้ได้ถึง ${th(P.to)} แล้วจะหมดอายุ กลับมาต่ออายุเองได้ทุกเมื่อ`,'ปิดต่ออายุ'))return;
     P.auto=!P.auto;done(P.auto?'เปิดต่ออายุอัตโนมัติแล้ว':'ปิดต่ออายุอัตโนมัติแล้ว')};
 }
+/* กู้คืนทั้งหมด: ใส่ให้หน่วยตาม HCode ในไฟล์ (ไฟล์ไม่มีรหัส = หน่วยที่เปิดอยู่) */
+async function restoreAll(o){
+  const d=o.data,P=o.P,hf=String(o.hcode||'');
+  const ok=d&&d.v===2&&Array.isArray(d.recs)&&Array.isArray(d.beds)&&d.pts&&typeof d.pts==='object'&&d.stock&&Array.isArray(d.stock.items)&&(!hf||/^\d{5}$/.test(hf))
+    &&Array.isArray(P)&&P.every(p=>Array.isArray(p)&&typeof p[0]==='string'&&typeof p[1]==='string')&&d.recs.every(r=>r&&P[r.pi]);
+  if(!ok){await info('เปิดไฟล์ไม่ได้','ไฟล์ไม่ครบหรือเสียหาย ข้อมูลในเครื่องไม่เปลี่ยน');return}
+  const h=hf||S.hcode||'',k=unitKey(h);save();
+  let c=null;try{c=JSON.parse(localStorage.getItem(k))}catch(x){}
+  const now=k===KEY?bkCount(S,D.P):c&&c.v===2?`รายการฟอก ${c.recs.length} · ระบบน้ำ ${Object.keys(c.water||{}).length} วัน`:'ยังไม่มีข้อมูล';
+  const at=new Date(o.at),when=isNaN(at)?'':` (สำรองเมื่อ ${th(iso(at))})`;
+  if(!await confirmBox('กู้คืนข้อมูลทั้งหมด',`หน่วย <b class="num">${esc(h||'ยังไม่ระบุรหัส')}</b>${when}<br><b>ในไฟล์:</b> ${bkCount(d,P)}<br><b>ในเครื่องตอนนี้:</b> ${now}<br>ข้อมูลในเครื่องของหน่วยนี้จะถูกแทนที่ทั้งหมดและย้อนกลับไม่ได้`,'กู้คืน',true))return;
+  const n={...d,hcode:h,base:false,reg:1,newP:P,cur:null,shared:c&&c.v===2?!!c.shared:!!d.shared};
+  try{localStorage.setItem(k,JSON.stringify(n))}catch(x){await info('กู้คืนไม่ได้','พื้นที่เก็บข้อมูลของเบราว์เซอร์ไม่พอ ข้อมูลเดิมยังอยู่ครบ');return}
+  if(h)localStorage.setItem('hd2Unit',h);
+  KEY=k;S=load();if(h)ownBy(h);addNewP();S.hcodeName=S0().name||'';applyFee();save();head();renderSet();saved('กู้คืนแล้ว')}
+/* ไฟล์สำรอง: ข้อมูลทั้งหมดของหน่วยที่เปิดอยู่ (S ทั้งชุด + ทะเบียน P ตามลำดับเดิม เพราะรายการฟอกอ้างผู้ป่วยด้วยลำดับ) */
+const bkCount=(d,P)=>`ผู้ป่วย ${P.length} คน · รายการฟอก ${d.recs.length} · ระบบน้ำ ${Object.keys(d.water||{}).length} วัน · สต็อก ${(d.stock?.items||[]).length} รายการ`;
 function setBackup(){
-  $('#setB').innerHTML=`<div class="stwo"><div class="scard"><h3>ดาวน์โหลดการตั้งค่า</h3><p>ไฟล์มีข้อมูลหน่วย (A–S) แพทย์ และอัตราเบิก เก็บสำเนาไว้นอกเครื่องด้วย เช่น แฟลชไดรฟ์</p><div class="warn">⚠ ไฟล์นี้เก็บเฉพาะการตั้งค่า ไม่มีรายการฟอก ทะเบียนผู้ป่วย สต็อก และระบบน้ำ</div><button type="button" class="btn mt" id="bD">ดาวน์โหลด</button></div>
-    <div class="scard"><h3>กู้คืนจากไฟล์</h3><p>เลือกไฟล์ที่ดาวน์โหลดจากหน้านี้ ระบบจะถามยืนยันก่อนใส่แทนค่าปัจจุบัน</p><input type="file" id="bF" accept=".json,application/json" hidden><button type="button" class="btn" id="bP">เลือกไฟล์</button><div id="setMsg" class="mt2" role="status"></div></div></div>`;
-  $('#bD').onclick=()=>{const b=new Blob([JSON.stringify({type:'hd2-settings',at:new Date().toISOString(),hcode:S.hcode,hcodeName:S.hcodeName||'',unit:S0().unit||{},docs:S0().docs||[],fee:S0().fee||null},null,1)],{type:'application/json'});
-    const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='HD-settings-'+TODAY+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+  const f=S.shared&&window.HD2_WATERDB?'<p class="muted">ผลตรวจน้ำของเครื่องนี้อยู่ในฐานข้อมูลกลาง กู้คืนแล้วจะแสดงตามฐานข้อมูลกลาง</p>':'';
+  $('#setB').innerHTML=`<div class="stwo"><div class="scard"><h3>สำรองข้อมูลทั้งหมด</h3><p>ไฟล์เดียวมีครบ: ทะเบียนผู้ป่วย รายการฟอก สต็อก ระบบน้ำ และการตั้งค่าของหน่วยนี้</p><p class="muted">${bkCount(S,D.P)}</p>${f}<div class="warn">⚠ ไฟล์มีข้อมูลผู้ป่วย เก็บในที่ปลอดภัยนอกเครื่องนี้ และไม่ส่งต่อให้คนนอกหน่วย</div><button type="button" class="btn pri mt" id="bD">ดาวน์โหลดไฟล์สำรอง</button></div>
+    <div class="scard"><h3>กู้คืนจากไฟล์</h3><p>เลือกไฟล์ที่ดาวน์โหลดจากหน้านี้ ระบบจะถามยืนยันก่อนใส่แทนข้อมูลปัจจุบัน</p><input type="file" id="bF" accept=".json,application/json" hidden><button type="button" class="btn" id="bP">เลือกไฟล์</button></div></div><div id="setMsg" class="mt2" role="status"></div>`;
+  $('#bD').onclick=()=>{const b=new Blob([JSON.stringify({type:'hd2-all',at:new Date().toISOString(),hcode:S.hcode||'',hcodeName:S.hcodeName||'',P:D.P,data:S})],{type:'application/json'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='HD-backup-'+(S.hcode?S.hcode+'-':'')+TODAY+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);saved('ดาวน์โหลดแล้ว')};
   $('#bP').onclick=()=>$('#bF').click();
   $('#bF').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let o=null;try{o=JSON.parse(await f.text())}catch(x){}
+    if(o&&o.type==='hd2-all')return restoreAll(o);
     const num0=v=>v===null||(typeof v==='number'&&v>=0);
     const ok=o&&o.type==='hd2-settings'&&o.unit&&typeof o.unit==='object'&&Array.isArray(o.docs)&&(!o.fee||Object.keys(FEE0).every(k=>o.fee[k]&&num0(o.fee[k].fee)&&num0(o.fee[k].drug)));
-    if(!ok){await info('เปิดไฟล์ไม่ได้','ไฟล์นี้ไม่ใช่ไฟล์การตั้งค่าที่ดาวน์โหลดจากหน้านี้');return}
+    if(!ok){await info('เปิดไฟล์ไม่ได้','ไฟล์นี้ไม่ใช่ไฟล์สำรองที่ดาวน์โหลดจากหน้านี้');return}
     if(!await confirmBox('กู้คืนการตั้งค่า',`ใส่ให้หน่วย <b class="num">${esc(S.hcode||'-')}</b> จากไฟล์ของ HCode <b class="num">${esc(o.hcode||'-')}</b> · ข้อมูลหน่วย ${Object.keys(o.unit).length} หัวข้อ · แพทย์ ${o.docs.length} คน<br>ค่าปัจจุบันในเครื่องนี้จะถูกแทนที่`,'กู้คืน',true))return;
     S.hcodeName=S0().name=String(o.hcodeName||'');S0().unit=o.unit;S0().docs=o.docs.filter(d=>d&&typeof d.n==='string');S0().fee=o.fee||undefined;applyFee();save();head();renderSet();saved('กู้คืนแล้ว')};
 }
