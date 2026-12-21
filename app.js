@@ -438,12 +438,12 @@ function openForm({bed,recId}){
       <div class="mb"><div id="labs"></div><div><button type="button" class="btn sm" id="addLab">+ เพิ่ม LABS</button></div></div></div>
     <div class="total"><span>รวมเบิก</span><span><span id="mTot" class="num"></span> บาท</span></div>
   </div></div>`;
-  box.innerHTML=`<div class="fpanel form">${body}</div>`;const ov=box;enterNext(ov);ov.dataset.right=x.right;ov.dataset.acc=x.acc;
+  box.innerHTML=`<div class="fpanel form">${body}</div>`;const ov=box;enterNext(ov);ov.dataset.right=x.right;ov.dataset.acc=x.acc;ov.dataset.dis='';
       $$('.ftabs button',ov).forEach(b=>b.onclick=()=>{$$('.ftabs button,.fpane',ov).forEach(e=>e.classList.toggle('on',e.dataset.p===b.dataset.p))});
       const drawHct=()=>{const h=$('#hctBox',ov);
         if(hct){h.className='hct ok';h.innerHTML=`<b>✓ Hct ล่าสุด<br>${th(hct.d)}</b><span class="big num">${hct.v} %</span><button type="button" class="btn" id="hctNew">ทำใหม่</button>`}
         else{h.className='hct no';h.innerHTML=`<b>⚠ ไม่มีบันทึก<br>Hct เดิม</b><button type="button" class="btn" id="hctNew">ทำใหม่</button>`}
-        $('#hctNew',ov).onclick=async()=>{const v=await ask({title:'บันทึก Hct',body:`<div class="row"><label class="f" style="flex:1">Hct (%)<input class="in n num" id="hv" inputmode="decimal" autofocus value="${hct?.v??''}"></label><label class="f" style="flex:1">วันที่เจาะ<input class="in" type="date" id="hd" value="${TODAY}"></label></div><p class="muted mt2">เจาะเดือนละครั้งต้นเดือน ใช้คิดจำนวนเข็มยา</p>`,
+        $('#hctNew',ov).onclick=async()=>{const v=await ask({title:'บันทึก Hct',body:`<div class="row"><label class="f" style="flex:1">Hct (%)<input class="in num" id="hv" inputmode="decimal" autofocus value="${hct?.v??''}"></label><label class="f" style="flex:1">วันที่เจาะ<input class="in" type="date" id="hd" value="${TODAY}"></label></div><p class="muted mt2">เจาะเดือนละครั้งต้นเดือน ใช้คิดจำนวนเข็มยา</p>`,
           buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'บันทึก',cls:'pri',value:o=>({v:num($('#hv',o).value),d:$('#hd',o).value}),check:o=>{const n=num($('#hv',o).value);if(n==null||n<5||n>70){$('#hv',o).setCustomValidity('x');$('#hv',o).style.borderColor='var(--danger)';return false}return true}}]});
           if(v){hct=v;drawHct()}}};
       drawHct();
@@ -462,7 +462,7 @@ function openForm({bed,recId}){
       const calc=()=>{x.claim=$('[name=claim]:checked',ov).value==='1';const c=claimOf(x);
         $('#feeV',ov).classList.toggle('on',x.claim);$('#mHd',ov).textContent=money(c.hd);$('#mEsa',ov).textContent=money(c.esa);$('#mLab',ov).textContent=money(c.lab);$('#mTot',ov).textContent=money(c.total);
         const a=mins($('#tS',ov).value),b=mins($('#tE',ov).value);const d=$('#dur',ov);
-        $('#dE',ov).value=b!=null?th(x.date):'/ /';
+        $('#dE',ov).value=$('#tE',ov).value||ov.dataset.dis?th(x.date):'/ /';
         if(a!=null&&b!=null){const m=b-a;
           if(m<=0)d.innerHTML='<div class="bad">✕ เวลาจำหน่ายต้องหลังเวลารับ</div>';
           else if(m<240){d.innerHTML=`<div class="warn"><b>⚠ ฟอก ${m/60|0} ชม. ${m%60} นาที ไม่ครบ 4 ชม.</b> ถ้าส่งเบิกจะไม่ผ่าน ยกเว้นฟอกครั้งแรก หรือแพทย์สั่ง off HD ให้ใส่รหัสเหตุผลในช่อง Spec Cond</div>`;$('#specG',ov).classList.add('redf')}
@@ -476,8 +476,8 @@ function openForm({bed,recId}){
           e.value=d.length>2?d.slice(0,2)+':'+d.slice(2):(d.length===2&&!del?d+':':d);
           calc();if(d.length===4&&mins(e.value)!=null)$('#'+NXT[id],ov).focus()});
         if(id==='tS')e.ondblclick=()=>{e.value=nowT();calc()}});
-      /* รับ = ใส่เวลาปัจจุบัน, จำหน่าย = ไปที่ช่องเวลาให้กรอกเองตามเอกสาร */
-      $$('[data-now]',ov).forEach(b=>b.onclick=()=>{const id=b.dataset.now,e=$('#'+id,ov);if(id==='tS'){e.value=nowT();calc();$('#'+NXT[id],ov).focus()}else{e.focus();e.select()}});
+      /* รับ = ใส่เวลาปัจจุบัน, จำหน่าย = ขึ้นวันที่ แล้วไปที่ช่องเวลาให้กรอกเองตามเอกสาร */
+      $$('[data-now]',ov).forEach(b=>b.onclick=()=>{const id=b.dataset.now,e=$('#'+id,ov);if(id==='tS'){e.value=nowT();calc();$('#'+NXT[id],ov).focus()}else{ov.dataset.dis='1';calc();e.focus();e.select()}});
       const pick=(title,opts,cur)=>ask({title,body:`<div class="pickl">${opts.map(([k,l])=>`<label><input type="radio" name="pk" value="${k}" ${k===cur?'checked':''}><b>${k}</b> ${l}</label>`).join('')}</div>`,
         buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'เลือก',cls:'pri',value:o=>($('[name=pk]:checked',o)||{}).value||null}]});
       $('#rBtn',ov).onclick=async()=>{const v=await pick('ใช้สิทธิ์',Object.keys(RTN).map(k=>[k,RTN[k]]),x.right);if(!v||v===x.right)return;
@@ -583,7 +583,7 @@ function renderSum(){
   <div class="tw mt2"><table class="g"><thead><tr><th></th><th>hreg</th><th>hn</th><th>ชื่อ</th><th class="c">U</th><th class="c">เวร</th><th class="c">เริ่ม</th><th class="c">ถึง</th><th class="c">เบิก</th><th class="c">บัญชี</th><th class="n">เบิกเพิ่ม</th><th class="c">ส่ง</th><th>เลขรับ</th><th>เลขอนุมัติ</th><th>สถานะ</th></tr></thead><tbody>
   ${list.map(r=>{const p=pt(r.pi);const c=claimOf(r);return `<tr class="${['fix','resend','wait'].includes(r.st)?r.st:''}" data-id="${r.id}"><td class="go" style="padding:2px"><button type="button" class="btn sm" data-e="${r.id}" title="แก้ไข" ${['wait','packed','pass'].includes(r.st)?'disabled':''}>E</button></td>
     <td>${esc(S.hcode||'-')}</td><td class="num">${p.hn}</td><td class="${green(r.right,p.hn,r.date,r)?'gov':''}">${esc(p.name)}</td><td class="c num">${pad(r.u+1)}</td><td class="c">${r.shift||''}</td><td class="c num">${r.tS||''}</td><td class="c num">${r.tE||''}</td><td class="c">${rtTag(r.right)}</td><td class="c">${r.acc||'O'}</td>
-    <td class="n num">${c.unset&&!c.total?'ยังไม่ตั้ง':money(c.total)}</td><td class="c">${r.send==='N'?'N':'Y'}</td><td class="num">${r.recNo||''}</td><td class="num">${esc(r.appr||'')}</td><td>${stTag(r.st)}${r.reason?` <span class="muted">${esc(r.reason)}</span>`:''}</td></tr>`}).join('')||'<tr><td colspan="15" class="empty">ไม่มีรายการที่ส่งได้ในวันนี้</td></tr>'}
+    <td class="n num">${c.unset&&!c.total?'ยังไม่ตั้ง':money(c.total)}</td><td class="c">${r.send==='N'?'N':'Y'}</td><td class="num">${r.recNo||''}</td><td class="num">${esc(r.appr||'')}</td><td>${stTag(r.st)}${r.reason?` <span class="muted">${r.st==='fix'?'':'ครั้งก่อนไม่ผ่าน: '}${esc(r.reason)}</span>`:''}</td></tr>`}).join('')||'<tr><td colspan="15" class="empty">ไม่มีรายการที่ส่งได้ในวันนี้</td></tr>'}
   </tbody></table></div>
   <div class="legend mt2"><span><span class="st" style="background:var(--gov)">ชื่อสีเขียว</span> ข้าราชการ อ่านบัตรแล้ว</span><span>สีแถว:</span><span><span class="st fix">ต้องแก้ไข</span> ไม่ผ่าน กด E เพื่อแก้</span><span><span class="st resend">แก้แล้ว รอส่ง</span> แก้แล้ว รอจัดเก็บและส่งอีกรอบ</span><span><span class="st wait">ส่งแล้ว รอตอบ</span></span><span><span class="st">ผ่าน</span> ไม่มีสี มีเลขรับ</span></div>`;
   $$('.daysum tbody tr').forEach(tr=>tr.onclick=()=>{selDay=tr.dataset.d;renderSum()});
