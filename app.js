@@ -91,13 +91,17 @@ const applyFee=()=>Object.keys(FEE0).forEach(k=>Object.assign(FEE[k],FEE0[k],(S0
 const useUnit=(h,nm)=>{
   if(S.hcode!==h){save();
     /* "hd2" = ข้อมูลในเครื่องที่ยังไม่มีเจ้าของ: เป็นของ HCode แรกที่กรอกเอง (ไม่ใช่จาก QR) และใช้ฐานข้อมูลน้ำกลาง (shared) */
-    if(!localStorage.getItem(unitKey(h))&&h!==(QRH&&QRH.h)&&localStorage.getItem('hd2')){KEY='hd2';S=load();localStorage.removeItem('hd2');S.shared=true}
+    if(!localStorage.getItem(unitKey(h))&&h!==(QRH&&QRH.h)&&localStorage.getItem('hd2')){KEY='hd2';S=load();localStorage.removeItem('hd2');S.shared=true;
+      /* ข้อมูลที่กรอกไว้ก่อนใส่รหัส ย้ายมาเป็นของหน่วยนี้ให้ครบ */
+      if(S.units&&S.units['-']){S.units[h]=S.units[h]||S.units['-'];delete S.units['-']}
+      S.recs.forEach(r=>{if(!r.hcode)r.hcode=h});Object.values(S.water||{}).forEach(r=>{if(r&&!r.hcode)r.hcode=h});
+      const by=localStorage.getItem('hd2By:');if(by!=null){localStorage.setItem('hd2By:'+h,by);localStorage.removeItem('hd2By:')}}
     else{KEY=unitKey(h);S=load()}
     S.cur=null;KEY=unitKey(h);S.hcode=h;addNewP()}
   localStorage.setItem('hd2Unit',h);
   const u=S0();if(nm&&!u.name)u.name=nm;S.hcodeName=u.name||'';applyFee();save()};
 if(S.unit||S.docs||S.fee){const u=S0();if(S.unit)u.unit=S.unit;if(S.docs)u.docs=S.docs;if(S.fee)u.fee=S.fee;delete S.unit;delete S.docs;delete S.fee}
-delete S.hcodeQR;if(QRH)useUnit(QRH.h,QRH.n);else if(S.hcode)useUnit(S.hcode);else applyFee();save();
+delete S.hcodeQR;if(QRH)useUnit(QRH.h,QRH.n);else if(S.hcode)useUnit(S.hcode);else{S.shared=true;applyFee()}save(); /* ไม่มี HCode ก็ใช้งานได้ ใส่ทีหลังใน config */
 function claimOf(x){
   const f=fee(x.right);let hd=x.claim?(f.fee??0):0,esa=0,lab=0;
   (x.drugs||[]).forEach(d=>esa+=(f.drug??0)*(num(d.q)||0));
@@ -189,17 +193,8 @@ function tick(){const d=new Date();$('#dNow').textContent=th(iso(d));$('#tNow').
 setInterval(tick,1000);tick();
 function head(){ let ub=$('#unitB');if(!ub){ub=document.createElement('span');ub.id='unitB';ub.className='unitb';$('.top .cfg').after(ub)}
   ub.hidden=!S.hcode;ub.innerHTML='HCode <b>'+esc(S.hcode||'')+'</b>'+(S.hcodeName?' · '+esc(S.hcodeName):'');
-  $('#hcode').textContent=S.hcode||''; }
+  $('#hcode').textContent=S.hcode||'-'; }
 $('#cfgBtn').onclick=()=>go('set');
-/* ไม่มี HCode (ไม่ได้สแกน QR และยังไม่เคยกรอก) ต้องกรอกก่อนใช้งาน */
-async function needHcode(){
-  if(S.hcode)return;
-  const v=await ask({title:'กรอกรหัสหน่วยบริการ',body:`<div class="bad" style="margin-bottom:10px">ไม่พบรหัสหน่วยงาน กรุณากรอก HCode</div>
-    <label class="f">รหัสหน่วยบริการ (HCode) *<input class="in num" id="nhH" inputmode="numeric" maxlength="5" placeholder="ตัวเลข 5 หลัก" autofocus></label><div id="nhErr" class="mt2"></div>`,
-    onOpen:o=>{const i=$('#nhH',o);i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('.ft .btn.pri',o).click()}})},
-    buttons:[{label:'บันทึก',cls:'pri',check:o=>{const ok=/^\d{5}$/.test($('#nhH',o).value.trim());$('#nhErr',o).innerHTML=ok?'':'<div class="bad">HCode ต้องเป็นตัวเลข 5 หลัก</div>';return ok},value:o=>$('#nhH',o).value.trim()}]});
-  if(v){useUnit(v);save();head();route()}else needHcode();
-}
 
 /* ---------- เส้นทาง ---------- */
 let tabHD='cur', selDay=null, sumShowN=false;
@@ -1083,11 +1078,12 @@ function setUnit(){
     F.onsubmit=async e=>{e.preventDefault();read();
       if(id==='A'){const h=$('#uH').value.trim();
         if(!/^\d{5}$/.test(h)){await info('ยังบันทึกไม่ได้','HCode ต้องเป็นตัวเลข 5 หลัก');$('#uH').focus();return}
-        if(S.hcode&&h!==S.hcode){
+        if(h!==S.hcode&&(S.hcode||localStorage.getItem(unitKey(h)))){
           /* เปลี่ยนรหัส = เปิดข้อมูลของหน่วยนั้น ข้อมูลหน่วยเดิมยังอยู่ */
           const has=!!(localStorage.getItem(unitKey(h))||localStorage.getItem('hd2'));
-          if(!await confirmBox('เปลี่ยนหน่วย',`เปลี่ยนจาก <b class="num">${esc(S.hcode)}</b> ไปใช้หน่วย <b class="num">${esc(h)}</b>?<br>${has?'จะแสดงข้อมูลของหน่วยนั้นที่มีในเครื่องนี้':'หน่วยนี้ยังไม่มีข้อมูลในเครื่อง จะเริ่มจากว่าง'}<br><span class="muted">ข้อมูลของหน่วยเดิมยังอยู่ ใส่รหัสเดิมเพื่อกลับมาได้ · ที่แก้ค้างไว้ในหน้านี้จะไม่ถูกบันทึก</span>`,'เปลี่ยนหน่วย'))return;
+          if(!await confirmBox('เปลี่ยนหน่วย',`เปลี่ยนจาก <b class="num">${esc(S.hcode||'ยังไม่ระบุรหัส')}</b> ไปใช้หน่วย <b class="num">${esc(h)}</b>?<br>${has?'จะแสดงข้อมูลของหน่วยนั้นที่มีในเครื่องนี้':'หน่วยนี้ยังไม่มีข้อมูลในเครื่อง จะเริ่มจากว่าง'}<br><span class="muted">ข้อมูลของหน่วยเดิมยังอยู่ ใส่รหัสเดิมเพื่อกลับมาได้ · ที่แก้ค้างไว้ในหน้านี้จะไม่ถูกบันทึก</span>`,'เปลี่ยนหน่วย'))return;
           useUnit(h);setDirty=false;head();renderSet();saved('เปลี่ยนหน่วยแล้ว');return}
+        if(!S.hcode)useUnit(h);
         S.hcodeName=S0().name=cur['ชื่อหน่วยไตเทียม']||''}
       cur.list=cur.list.filter(r=>Object.values(r).some(Boolean));if(!rf)delete cur.list;
       S0().unit[id]=cur;save();setDirty=false;head();renderSet();saved('บันทึกแล้ว')};
@@ -1171,7 +1167,7 @@ function setBackup(){
     const num0=v=>v===null||(typeof v==='number'&&v>=0);
     const ok=o&&o.type==='hd2-settings'&&o.unit&&typeof o.unit==='object'&&Array.isArray(o.docs)&&(!o.fee||Object.keys(FEE0).every(k=>o.fee[k]&&num0(o.fee[k].fee)&&num0(o.fee[k].drug)));
     if(!ok){await info('เปิดไฟล์ไม่ได้','ไฟล์นี้ไม่ใช่ไฟล์การตั้งค่าที่ดาวน์โหลดจากหน้านี้');return}
-    if(!await confirmBox('กู้คืนการตั้งค่า',`ใส่ให้หน่วย <b class="num">${esc(S.hcode)}</b> จากไฟล์ของ HCode <b class="num">${esc(o.hcode||'-')}</b> · ข้อมูลหน่วย ${Object.keys(o.unit).length} หัวข้อ · แพทย์ ${o.docs.length} คน<br>ค่าปัจจุบันในเครื่องนี้จะถูกแทนที่`,'กู้คืน',true))return;
+    if(!await confirmBox('กู้คืนการตั้งค่า',`ใส่ให้หน่วย <b class="num">${esc(S.hcode||'-')}</b> จากไฟล์ของ HCode <b class="num">${esc(o.hcode||'-')}</b> · ข้อมูลหน่วย ${Object.keys(o.unit).length} หัวข้อ · แพทย์ ${o.docs.length} คน<br>ค่าปัจจุบันในเครื่องนี้จะถูกแทนที่`,'กู้คืน',true))return;
     S.hcodeName=S0().name=String(o.hcodeName||'');S0().unit=o.unit;S0().docs=o.docs.filter(d=>d&&typeof d.n==='string');S0().fee=o.fee||undefined;applyFee();save();head();renderSet();saved('กู้คืนแล้ว')};
 }
 
@@ -1261,5 +1257,4 @@ async function moveStock(sign){
 addEventListener('storage',e=>{if(e.key===KEY){S=load();addNewP();applyFee();if(!$('.ov')&&!setDirty)route()}});
 route();
 if(QRH){if(PREV!==QRH.h&&!location.hash.startsWith('#water'))info('สแกน QR Code แล้ว',`HCode <b>${esc(QRH.h)}</b>${S.hcodeName?' · '+esc(S.hcodeName):''}`)}
-else needHcode();
 })();
