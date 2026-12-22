@@ -852,7 +852,7 @@ const WSEC=[
   ['Feed pump',[['fp1','ปั๊มจ่ายน้ำ 1','>40','psi','n'],['fp2','ปั๊มจ่ายน้ำ 2','>40','psi','n']]],
   ['ถังเก็บน้ำดิบ',[['rtk','การทำงานของชุดควบคุม','ปกติ/ไม่ปกติ','','ok:ปกติ/ไม่ปกติ']]],
   ['Multimedia',[...IO('mm'),CLK('mmc')]],
-  ['Softener',[...IO('sf'),CLK('sfc'),['salt','ระดับเกลือในถัง','','','tick'],['hard','ความกระด้างของน้ำ (Total Hardness)','<17.1','mg/L','n']]],
+  ['Softener',[...IO('sf'),CLK('sfc'),['salt','ระดับเกลือในถัง','ปกติ/ไม่ปกติ','','ok:ปกติ/ไม่ปกติ'],['hard','ความกระด้างของน้ำ (Total Hardness)','<17.1','mg/L','n']]],
   ['Activated carbon 1',[...IO('c1'),CLK('c1c'),['c1r','ปริมาณคลอรีน (Residual Chlorine)','<0.1','mg/L','n']]],
   ['Activated carbon 2',[...IO('c2'),CLK('c2c'),['c2r','ปริมาณคลอรีน (Residual Chlorine)','<0.1','mg/L','n']]],
   ['5 Micron filter',[...IO('m5')]]]],
@@ -879,7 +879,7 @@ function wCalc(t,V){const g=k=>num(V[k]);
   if(t==='calc:rcv'){const a=g('qp'),b=g('qc');return a!=null&&b!=null&&a+b>0?(a/(a+b)*100).toFixed(1):''}
   if(t==='calc:srj'){const a=g('cd1'),b=g('cd2');return a!=null&&b!=null&&a>0?((a-b)/a*100).toFixed(1):''}
   return ''}
-const wDone=(it,V)=>{const t=it[4];if(t==='io')return V[it[0]+'_i']!=null&&V[it[0]+'_i']!==''&&V[it[0]+'_o']!=null&&V[it[0]+'_o']!=='';if(t==='n'||t==='tick'||t.startsWith('ok'))return V[it[0]]!=null&&V[it[0]]!=='';return null};
+const wDone=(it,V)=>{const t=it[4];if(t==='io')return V[it[0]+'_i']!=null&&V[it[0]+'_i']!==''&&V[it[0]+'_o']!=null&&V[it[0]+'_o']!=='';if(t==='n'||t.startsWith('ok'))return V[it[0]]!=null&&V[it[0]]!=='';return null};
 const wIsBad=(it,V)=>{const t=it[4];if(t.startsWith('ok'))return V[it[0]]==='N';if(t==='n')return wBad(it[2],V[it[0]]);if(t.startsWith('drop')||t.startsWith('calc'))return wBad(it[2],wCalc(t,V));return false};
 let wTab='day',wDay=null,wMon=null;
 function renderWater(){
@@ -909,7 +909,6 @@ function waterDay(){
   const ctl=it=>{const [k,,,u,t]=it;
     if(t==='n')return `<div class="wv"><input class="in num" data-k="${k}" value="${esc(V[k]??'')}" inputmode="decimal" aria-label="${esc(it[1])}"><span class="wu">${u}</span></div>`;
     if(t==='io')return `<div class="wv io"><input class="in num" data-k="${k}_i" value="${esc(V[k+'_i']??'')}" inputmode="decimal" placeholder="เข้า" aria-label="แรงดันน้ำเข้า"><span>/</span><input class="in num" data-k="${k}_o" value="${esc(V[k+'_o']??'')}" inputmode="decimal" placeholder="ออก" aria-label="แรงดันน้ำออก"><span class="wu">${u}</span></div>`;
-    if(t==='tick')return `<div class="wv"><div class="seg" data-k="${k}"><button type="button" data-v="Y" class="${V[k]==='Y'?'on':''}">✓ ตรวจแล้ว</button></div></div>`;
     if(t.startsWith('ok')){const [g,b]=t.slice(3).split('/');return `<div class="wv"><div class="seg" data-k="${k}"><button type="button" data-v="Y" class="${V[k]==='Y'?'on':''}">${g}</button><button type="button" data-v="N" class="${V[k]==='N'?'on bad':''}">${b}</button></div></div>`}
     return `<div class="wv"><input class="in num calc" data-c="${k}" readonly tabindex="-1" placeholder="อัตโนมัติ" aria-label="${esc(it[1])} (คิดให้)"><span class="wu">${u}</span></div>`};
   $('#wSheet').innerHTML=`<div class="wat">
@@ -1002,7 +1001,7 @@ function waterMon(){
   const [y,m]=wMon.split('-').map(Number);const nd=new Date(y,m,0).getDate();const days=[...Array(nd)].map((_,i)=>wMon+'-'+pad(i+1));
   const cell=(it,d)=>{const r=S.water[d];if(!r)return d<=TODAY?`<td class="wc" data-d="${d}"></td>`:'<td></td>';const V=r.v,t=it[4];let s='';
     if(t==='io')s=V[it[0]+'_i']!=null||V[it[0]+'_o']!=null?(V[it[0]+'_i']??'')+'/'+(V[it[0]+'_o']??''):'';
-    else if(t.startsWith('ok')||t==='tick')s=V[it[0]]==='Y'?'✓':V[it[0]]==='N'?'✗':'';
+    else if(t.startsWith('ok'))s=V[it[0]]==='Y'?'✓':V[it[0]]==='N'?'✗':'';
     else if(t==='n')s=V[it[0]]??'';else s=wCalc(t,V);
     return `<td class="c num wc ${wIsBad(it,V)?'wbad':''}" data-d="${d}" title="กดเพื่อแก้ไขวันนี้">${esc(s)}</td>`};
   $('#wSheet').innerHTML=`<div class="row"><label class="f">เดือน<input class="in" type="month" id="wM" value="${wMon}"></label><span style="align-self:flex-end">ตรวจแล้ว <b class="num">${days.filter(d=>S.water[d]).length}</b> วัน${wMiss(wMon).length?` · <span class="badt">ยังไม่ตรวจ ${wMiss(wMon).length} วัน</span>`:''} <span class="muted">· กดเลขวันหรือช่องไหนก็ได้ เพื่อเปิดแก้ไขวันนั้น</span></span><span style="flex:1"></span><button class="btn" id="wPrint" type="button" style="align-self:flex-end">พิมพ์</button></div>
