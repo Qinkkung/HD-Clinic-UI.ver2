@@ -820,3 +820,10 @@ body.printrep,html:has(body.printrep){background:#fff!important}
 .btn[data-e]:not(:disabled){background:#D6F0DE;border-color:#4F8F68;color:#1B5433}
 .btn[data-e]:not(:disabled):hover{background:#BFE5CB}
 .btn[data-e]:disabled{background:#EEF0F3;color:#5B6877}
+/*b310 เพิ่มผู้ป่วยใหม่: ปุ่มอ่านบัตร และแถว วันเกิด เพศ สิทธิ์ */
+.dlg .btn.card{background:#0E7C66;border-color:#0E7C66;color:#fff;gap:8px;display:inline-flex;align-items:center;justify-content:center}
+.dlg .btn.card:hover{background:#0B6655}
+.dlg .btn.card:disabled{opacity:.6}
+#nCard:empty,#nErr:empty{display:none}
+.nrow>.f{flex:1 1 0;min-width:0}
+@media (max-width:767px){.dlg .btn.card{width:100%}.nrow>.f:first-child{flex:1 0 100%}}

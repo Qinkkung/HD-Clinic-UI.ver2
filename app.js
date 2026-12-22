@@ -764,24 +764,50 @@ async function admit(){
     else info('พบในทะเบียน',`HN ${p.hn} ${esc(p.name)} ฟอกอยู่แล้ว`);return}
   if(await confirmBox('ไม่พบ HN นี้ในทะเบียน',`ไม่พบ HN <b>${esc(v)}</b><br>ถ้าเป็นคนไข้ในระบบเบิก ต้องกด ตรวจ สกส. เพื่อดึงข้อมูลสิทธิ์ก่อน<br>ถ้าเป็นคนไข้นอกระบบ เพิ่มเป็นผู้ป่วยใหม่ได้เลย`,'เพิ่มผู้ป่วยใหม่'))newPatient(v);
 }
+/* ข้อมูลจากเครื่องอ่านบัตร → ค่าที่ใส่ในฟอร์มได้
+   วันเกิดรับได้ทั้ง 1990-01-31, 25330131 และ 31/01/2533 (ปี พ.ศ. แปลงเป็น ค.ศ. ให้) เพศรับ ชาย/หญิง, 1/2, M/F */
+const cardData=v=>{const d=String(v.dob||'').trim();let y,m,a;const q=/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/.exec(d);
+  if(q)[a,m,y]=[+q[1],+q[2],+q[3]];else{const n=d.slice(0,10).replace(/\D/g,'');if(n.length===8)[y,m,a]=[+n.slice(0,4),+n.slice(4,6),+n.slice(6)]}
+  if(y>2400)y-=543;const t=y&&m&&a?new Date(y,m-1,a):null,ok=t&&t.getMonth()===m-1&&t.getDate()===a;
+  const x=String(v.sex??'').trim().toUpperCase();
+  return {cid:String(v.cid||'').replace(/\D/g,''),name:String(v.name||'').replace(/#/g,' ').replace(/\s+/g,' ').trim(),
+    dob:ok&&iso(t)<=TODAY?iso(t):'',sex:['1','M','ชาย'].includes(x)?'ชาย':['2','F','หญิง'].includes(x)?'หญิง':''}};
+const byCid=c=>{c=String(c||'').replace(/\D/g,'');return c?D.P.findIndex((_,k)=>(pt(k).cid||'').replace(/\D/g,'')===c):-1};
+/* ปุ่มอ่านบัตรในฟอร์มเพิ่มผู้ป่วยใหม่: เติม ชื่อ เลขบัตร วันเกิด เพศ ให้ เหลือ HN กับสิทธิ์ที่ต้องใส่เอง */
+async function cardToForm(o){
+  const msg=(c,t)=>{$('#nCard',o).innerHTML=`<div class="${c}">${t}</div>`},b=$('#nRead',o);
+  if(typeof window.HD_CARD_READER!=='function')return msg('warn','ยังไม่ได้ต่อเครื่องอ่านบัตร พิมพ์ข้อมูลเองได้เลย');
+  b.disabled=true;msg('muted','กำลังอ่านบัตร…');let v=null;try{v=cardData(await window.HD_CARD_READER()||{})}catch(e){}
+  if(!o.isConnected)return;b.disabled=false;
+  if(!v||!v.cid)return msg('bad','อ่านบัตรไม่สำเร็จ ตรวจว่าเสียบบัตรถูกด้าน แล้วกดอีกครั้ง หรือพิมพ์เอง');
+  const i=byCid(v.cid);if(i>=0)return msg('bad',`บัตรนี้มีในทะเบียนแล้ว HN <b>${esc(pt(i).hn)}</b> ${esc(pt(i).name)}`);
+  /* ใส่ทับทุกช่องของบัตร ข้อมูลบัตรสองใบจึงไม่ปนกัน */
+  $('#nN',o).value=v.name;$('#nC',o).value=v.cid;$('#nB',o).value=v.dob;$('#nS',o).value=v.sex;$('#nErr',o).innerHTML='';
+  const no=[[v.name,'ชื่อ - สกุล'],[v.dob,'วันเกิด'],[v.sex,'เพศ']].filter(x=>!x[0]).map(x=>x[1]);
+  msg(no.length?'warn':'ok',no.length?`อ่านบัตรแล้ว แต่ไม่ได้ ${no.join(', ')} กรอกเองให้ครบ`:'อ่านบัตรแล้ว ใส่ HN และเลือกสิทธิ์ต่อ');
+  ($('#nH',o).value.trim()?$('#nR',o):$('#nH',o)).focus();
+}
 /* เพิ่มผู้ป่วยใหม่ที่ไม่อยู่ในระบบเบิก (โปรแกรมเดิม: เพิ่มผู้ป่วยนอกระบบ) */
 async function newPatient(hn0=''){
   const RC={C:'COCD',S:'SOCD',U:'UC',X:'CASH'};
   const v=await ask({title:'เพิ่มผู้ป่วยใหม่',body:`<p class="muted" style="margin:0 0 8px">ผู้ป่วยที่ยังไม่อยู่ในทะเบียน เช่น จ่ายเอง หรือสิทธิ์อื่นๆ</p>
-    <label class="f">HN *<input class="in num" id="nH" value="${esc(hn0)}" inputmode="numeric" autofocus></label>
+    <button type="button" class="btn card" id="nRead"><span class="cic" aria-hidden="true"></span>อ่านบัตร</button>
+    <div id="nCard" class="mt2" role="status"></div>
+    <label class="f mt2">HN *<input class="in num" id="nH" value="${esc(hn0)}" inputmode="numeric" autofocus></label>
     <label class="f mt2">ชื่อ - สกุล *<input class="in" id="nN"></label>
     <label class="f mt2">เลขประจำตัวประชาชน<input class="in num" id="nC" inputmode="numeric" maxlength="17"></label>
-    <div class="row mt2"><label class="f" style="flex:1">เพศ<select class="in" id="nS"><option value=""></option><option>ชาย</option><option>หญิง</option></select></label>
-      <label class="f" style="flex:1">สิทธิ์ *<select class="in" id="nR">${Object.keys(RTN).map(k=>`<option value="${k}" ${k==='X'?'selected':''}>${k} ${RTN[k]}</option>`).join('')}</select></label></div>
+    <div class="row mt2 nrow"><label class="f">ว/ด/ป เกิด<input class="in" type="date" id="nB" max="${TODAY}"></label>
+      <label class="f">เพศ<select class="in" id="nS"><option value=""></option><option>ชาย</option><option>หญิง</option></select></label>
+      <label class="f">สิทธิ์ *<select class="in" id="nR">${Object.keys(RTN).map(k=>`<option value="${k}" ${k==='X'?'selected':''}>${k} ${RTN[k]}</option>`).join('')}</select></label></div>
     <div id="nErr" class="mt2"></div>`,
-    onOpen:o=>enterNext(o),
+    onOpen:o=>{enterNext(o);$('#nRead',o).onclick=()=>cardToForm(o)},
     buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'เพิ่มผู้ป่วย',cls:'pri',
-      check:o=>{const h=$('#nH',o).value.trim(),n=$('#nN',o).value.trim();const e=!h?'กรอก HN':!n?'กรอกชื่อ - สกุล':D.P.some(p=>p[0]===h)?'HN นี้มีในทะเบียนแล้ว':'';
+      check:o=>{const h=$('#nH',o).value.trim(),n=$('#nN',o).value.trim();const e=!h?'กรอก HN':!n?'กรอกชื่อ - สกุล':D.P.some(p=>p[0]===h)?'HN นี้มีในทะเบียนแล้ว':byCid($('#nC',o).value)>=0?'เลขบัตรนี้มีในทะเบียนแล้ว HN '+esc(pt(byCid($('#nC',o).value)).hn):'';
         $('#nErr',o).innerHTML=e?`<div class="bad">${e}</div>`:'';return !e},
-      value:o=>({hn:$('#nH',o).value.trim(),name:$('#nN',o).value.trim(),cid:$('#nC',o).value.trim(),sex:$('#nS',o).value,right:$('#nR',o).value})}]});
+      value:o=>({hn:$('#nH',o).value.trim(),name:$('#nN',o).value.trim(),cid:$('#nC',o).value.trim(),dob:$('#nB',o).value,sex:$('#nS',o).value,right:$('#nR',o).value})}]});
   if(!v)return;
   const row=[v.hn,v.name,RC[v.right],'active'];S.newP=S.newP||[];S.newP.push(row);D.P.push(row);
-  S.pts[v.hn]={...(S.pts[v.hn]||{}),name:v.name,right:v.right,cid:v.cid,sex:v.sex,status:'active',addAt:TODAY};save();
+  S.pts[v.hn]={...(S.pts[v.hn]||{}),name:v.name,right:v.right,cid:v.cid,dob:v.dob,sex:v.sex,status:'active',addAt:TODAY};save();
   await info('เพิ่มผู้ป่วยแล้ว',`HN <b>${esc(v.hn)}</b> ${esc(v.name)} สิทธิ์ ${rtTag(v.right)} ${RTN[v.right]}<br>รับเข้าเตียงได้จากปุ่ม เลือกผู้ป่วย ในหน้าบันทึก HD`);
   if(PT_EDIT)ptForm(D.P.length-1);else{regTab='reg';renderReg()}
 }
