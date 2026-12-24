@@ -254,7 +254,9 @@ async function readCard(){
     $$('.beds tbody tr').forEach(tr=>{const b=S.beds[+tr.dataset.u];if(b&&b.pi===i)$('td.nm',tr).classList.toggle('gov',green(b.right||p.right,p.hn,b.date))})}
   else if(!setDirty)route();
 }
-addEventListener('hashchange',route);
+/* ปุ่มย้อนกลับของเบราว์เซอร์ห้ามไว้ไม่ได้: ค่าที่กรอกค้างถูกเก็บไว้แล้ว แจ้งให้รู้ */
+addEventListener('hashchange',()=>{const w=!$('.ov')&&fDirty()?fOpen.who:'';route();
+  if(w)info('ยังไม่ได้บันทึก',`ข้อมูลของ <b>${w}</b> ยังไม่ได้กดบันทึก<br>เก็บค้างไว้ให้แล้ว กลับมาเปิดกรอกต่อได้ในเครื่องนี้`)});
 /* แถบเตือน: วันนี้ยังไม่ได้ตรวจระบบน้ำ (ต้องตรวจทุกวัน) ขึ้นทุกหน้ายกเว้นหน้าระบบน้ำ */
 let wGoToday=false;
 function waterAlert(p){let wa=$('#wAlert');const need=p!=='water'&&!S.water[TODAY];
@@ -391,6 +393,24 @@ const drAll=()=>{try{return JSON.parse(localStorage.getItem(drK()))||{}}catch(e)
 const drPut=(k,v)=>{const o=drAll();if(v)o[k]=v;else if(!(k in o))return;else delete o[k];try{localStorage.setItem(drK(),JSON.stringify(o))}catch(e){}};
 const drKey=(x,bed)=>bed!=null?'b'+bed+'|'+pt(x.pi).hn+'|'+x.date:'r'+x.id+'|'+pt(x.pi).hn;
 const drTag=(x,bed)=>drAll()[drKey(x,bed)]?' <span class="st drt">กรอกค้าง</span>':'';
+/* ออกจากฟอร์มโดยยังไม่กดบันทึก: ถามก่อนทุกทางที่ทำให้ฟอร์มปิด (เมนู แท็บ เตียงอื่น เลือกผู้ป่วย config รายการอื่น) */
+let fOpen=null;
+const fDirty=()=>!!(fOpen&&$('#fx')&&drAll()[fOpen.dk]);
+async function leaveForm(){
+  if(!fDirty())return true;const {dk,who}=fOpen;
+  const a=await ask({title:'ยังไม่ได้บันทึก',body:`ข้อมูลของ <b>${who}</b> ยังไม่ได้กดบันทึก<p class="muted mt2" style="margin-bottom:0">เก็บไว้ก่อน = กลับมาเปิดกรอกต่อได้ในเครื่องนี้ ยังไม่นับเป็นรายการ</p>`,
+    buttons:[{label:'กลับไปกรอกต่อ',value:null,cancel:true},{label:'ทิ้งที่กรอก',cls:'red',value:'x'},{label:'เก็บไว้ก่อน',cls:'pri',value:'k'}]});
+  if(!a)return false;if(a==='x')drPut(dk);fOpen=null;return true;
+}
+const FOUT='#prog [data-go],#cfgBtn,#pickBtn,.tabs [data-t],.beds tbody tr,#wAlert button,.daysum tbody tr,#showN,[data-e],#pack,#bRecv,#bOut';
+['click','dblclick'].forEach(ty=>document.addEventListener(ty,async e=>{
+  if(!fDirty()||e.target.closest('.ov,.fpanel'))return;
+  const t=e.target.closest(ty==='click'?FOUT:'#sheet tr[data-id]');if(!t)return;
+  if(fOpen.bed!=null&&t.matches('.beds tbody tr')&&+t.dataset.u===fOpen.bed)return;
+  e.preventDefault();e.stopImmediatePropagation();if($('.ov'))return;
+  if(!await leaveForm())return;
+  if(ty==='click')t.click();else t.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));
+},true));
 /* อ่านค่าทั้งหมดจากฟอร์มการฟอก ใช้ทั้งตอนบันทึกและตอนเก็บค้าง */
 function readForm(ov){
   const v=id=>$('#'+id,ov).value.trim();const r=n=>($('[name='+n+']:checked',ov)||{}).value||'';
@@ -463,8 +483,8 @@ function openForm({bed,recId}){
       <div class="mb"><div id="labs"></div><div><button type="button" class="btn sm" id="addLab">+ เพิ่ม LABS</button></div></div></div>
     <div class="total"><span>รวมเบิก</span><span><span id="mTot" class="num"></span> บาท</span></div>
   </div></div>`;
-  let base0=null;const keep=()=>{if(base0==null||!ov.isConnected||!fp.isConnected)return;const n=readForm(ov);drPut(dk,JSON.stringify(n)===base0?null:n)};
-  box.innerHTML=`<div class="fpanel form">${body}</div>`;const fp=box.firstElementChild;const ov=box;enterNext(ov);ov.dataset.right=x.right;ov.dataset.acc=x.acc;ov.dataset.dis='';
+  let base0=null;const keep=()=>{if(base0==null||!ov.isConnected||!fp.isConnected)return;fOpen=me;const n=readForm(ov);drPut(dk,JSON.stringify(n)===base0?null:n)};
+  box.innerHTML=`<div class="fpanel form">${body}</div>`;const fp=box.firstElementChild,me=fOpen={dk,bed,who:'HN '+esc(p.hn)+' '+esc(p.name)};const ov=box;enterNext(ov);ov.dataset.right=x.right;ov.dataset.acc=x.acc;ov.dataset.dis='';
       $$('.ftabs button',ov).forEach(b=>b.onclick=()=>{$$('.ftabs button,.fpane',ov).forEach(e=>e.classList.toggle('on',e.dataset.p===b.dataset.p))});
       const drawHct=()=>{const h=$('#hctBox',ov);
         if(hct){h.className='hct ok';h.innerHTML=`<b>✓ Hct ล่าสุด<br>${th(hct.d)}</b><span class="big num">${hct.v} %</span><button type="button" class="btn" id="hctNew">ทำใหม่</button>`}
@@ -518,10 +538,7 @@ function openForm({bed,recId}){
       /* เทียบกับค่าที่บันทึกแล้ว: เปิดดูเฉยๆ ไม่นับเป็นกรอกค้าง */
       base0=dr?'':JSON.stringify(readForm(ov));['input','change','click'].forEach(t=>fp.addEventListener(t,e=>{if(!e.target.closest('#fSave,#fCancel,#fDel'))keep()}));
       setTimeout(()=>{const t=$('#'+(x.tS?'tE':'tS'),ov);t&&t.focus()},40);
-  $('#fCancel',ov).onclick=async()=>{
-    if(drAll()[dk]){const a=await ask({title:'ยังไม่ได้บันทึก',body:'ข้อมูลที่กรอกในฟอร์มนี้ยังไม่ได้บันทึก',buttons:[{label:'กลับไปกรอกต่อ',value:null,cancel:true},{label:'ทิ้งที่กรอก',cls:'red',value:'x'},{label:'เก็บไว้ก่อน',cls:'pri',value:'k'}]});
-      if(!a)return;if(a==='x')drPut(dk)}
-    route()};
+  $('#fCancel',ov).onclick=async()=>{if(await leaveForm())route()};
   $('#fSave',ov).onclick=()=>saveForm(ov,{bed,recId});
   if($('#fDel',ov))$('#fDel',ov).onclick=async()=>{if(await confirmBox('ลบรายการ',`ลบ <b>${esc(p.name)}</b> ออกจากเตียง ${pad(bed+1)}? ข้อมูลที่กรอกในฟอร์มนี้จะหายไป`,'ลบรายการ',true)){drPut(dk);S.beds[bed]=null;save();route()}};
   fitRows();toTop();
