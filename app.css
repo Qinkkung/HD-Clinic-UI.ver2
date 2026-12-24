@@ -830,3 +830,10 @@ body.printrep,html:has(body.printrep){background:#fff!important}
 /*b320 ข้อมูลที่กรอกค้างในฟอร์มการฟอก */
 .st.drt{background:#FFF3C4;color:#5C4300;border:1px solid #E0C15A;white-space:nowrap}
 .warn.drn{margin-bottom:10px}
+/*b330 ชื่อหน้าอยู่ตำแหน่งเดิมทุกหน้า ปุ่มทางขวาเพิ่มหรือหายไม่ดันชื่อ: จอกว้างอยู่กลางแถบ แท็บเล็ตชิดซ้ายหลัง HCode */
+@media (min-width:768px){
+  .top .row{position:relative}
+  .top .sp{flex:1}
+  .top .ttl{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}
+}
+@media (min-width:768px) and (max-width:1023px){.top .ttl{left:192px;transform:translateY(-50%);text-align:left}}
