@@ -201,7 +201,7 @@ function head(){ let ub=$('#unitB');if(!ub){ub=document.createElement('span');ub
 $('#cfgBtn').onclick=()=>go('set');
 
 /* ---------- เส้นทาง ---------- */
-let tabHD='cur', selDay=null, sumShowN=false;
+let tabHD='cur', selDay=null, sumShowN=true;
 function go(h){location.hash=h}
 $('#prog').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;if(b.dataset.go==='quit')return leaveSet().then(ok=>ok&&quit());leaveSet().then(ok=>ok&&go(b.dataset.go==='hd'?'hd/'+tabHD:b.dataset.go))});
 /* เลิกงาน: สรุปงานค้างแล้วกลับหน้าหลัก */
@@ -297,7 +297,7 @@ function renderBeds(){
   const firstEmpty=S.beds.findIndex(x=>!x);const rows=[];for(let u=0;u<S.nBeds;u++){
     const b=S.beds[u];const p=b?pt(b.pi):null;const rr=b?(b.right||p.right):'';const c=b?claimOf({...b,right:rr}):null;
     rows.push(`<tr data-u="${u}" class="${b?'':'emp'}"><td class="go"><button type="button" title="เปิดฟอร์มเตียง ${pad(u+1)}" aria-label="เปิดฟอร์มเตียง ${pad(u+1)}">&gt;</button></td>
-      <td class="u">${pad(u+1)}</td><td class="num">${b?p.hn:''}</td><td class="nm ${b&&green(rr,p.hn,b.date)?'gov':''}">${b?esc(p.name):(u===firstEmpty?'<span class="empty">&gt; - - ว่าง - - &lt;</span>':'')}</td>
+      <td class="u">${pad(u+1)}</td><td class="num">${b?p.hn:''}</td><td class="nm ${b&&green(rr,p.hn,b.date)?'gov':''}">${b?esc(p.name)+drTag(b,u):(u===firstEmpty?'<span class="empty">&gt; - - ว่าง - - &lt;</span>':'')}</td>
       <td class="t num">${b?.tS||(b?': :':'')}</td>
       <td class="gA n num">${b?.wPre??''}</td><td class="gA n num">${b?.sPre||''}</td><td class="gA n num">${b?.dPre||''}</td><td class="gA c">${b?.bed||''}</td>
       <td class="t num">${b?.tE||(b?': :':'')}</td>
@@ -359,7 +359,12 @@ function pickPatient(toBed){
     .filter(p=>!q||p.hn.includes(q)||p.name.toLowerCase().includes(q)).filter(p=>!rt||p.right===rt)
     .filter(p=>{if(!ls)return true;const l=lastSess(p.i);if(!l)return true;const d=(new Date(TODAY)-new Date(l))/864e5;return ls==='1'?d>30:ls==='6'?d>182:d>365})
     .sort((a,b)=>(lastSess(b.i)||'').localeCompare(lastSess(a.i)||'')||a.hn.localeCompare(b.hn))};
-  const take=i=>{let u=toBed!=null&&!S.beds[toBed]?toBed:S.beds.findIndex(b=>!b);
+  const take=async i=>{
+    const old=S.recs.filter(r=>r.pi===i&&r.date===TODAY&&['draft','ready'].includes(r.st)).pop();
+    if(old){const a=await ask({title:'วันนี้มีรายการของคนนี้แล้ว',body:`HN <b class="num">${esc(pt(i).hn)}</b> ${esc(pt(i).name)}<br>เวลา <b class="num">${old.tS||'-'} – ${old.tE||'-'}</b> สถานะ ${stTag(old.st)}<br>ข้อมูลที่กรอกไว้ยังอยู่ เปิดกรอกต่อได้`,
+      buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'รับเป็นรายการใหม่',value:'n'},{label:'เปิดรายการเดิม',cls:'pri',value:'o'}]});
+      if(!a)return;if(a==='o'){openRec(old.id);return}}
+    let u=toBed!=null&&!S.beds[toBed]?toBed:S.beds.findIndex(b=>!b);
     if(u<0){S.nBeds++;S.beds.push(null);u=S.nBeds-1}
     const last=S.recs.filter(x=>x.pi===i).sort((a,b)=>b.date.localeCompare(a.date))[0]||{};
     S.beds[u]={pi:i,date:TODAY,shift:last.shift||1,tS:'',tE:'',wPre:null,wPost:null,sPre:'',dPre:'',sPost:'',dPost:'',
@@ -379,16 +384,36 @@ function pickPatient(toBed){
 function weekEsa(pi,date,exceptId){const d=new Date(date);const day=(d.getDay()+6)%7;const a=new Date(d);a.setDate(d.getDate()-day);const b=new Date(a);b.setDate(a.getDate()+7);
   return S.recs.filter(r=>r.pi===pi&&r.id!==exceptId&&new Date(r.date)>=a&&new Date(r.date)<b&&(r.drugs||[]).length).length}
 
+/* ข้อมูลที่กรอกค้าง (ยังไม่กดบันทึก): เก็บทุกครั้งที่พิมพ์ ใน localStorage hd2Dr:<HCode> แยกจากรายการจริง
+   ออกจากหน้า ปิดเบราว์เซอร์ หรือเปิดคนอื่น แล้วกลับมาเปิดเตียง/รายการเดิม ค่ายังอยู่ */
+const drK=()=>'hd2Dr:'+(S.hcode||'');
+const drAll=()=>{try{return JSON.parse(localStorage.getItem(drK()))||{}}catch(e){return {}}};
+const drPut=(k,v)=>{const o=drAll();if(v)o[k]=v;else if(!(k in o))return;else delete o[k];try{localStorage.setItem(drK(),JSON.stringify(o))}catch(e){}};
+const drKey=(x,bed)=>bed!=null?'b'+bed+'|'+pt(x.pi).hn+'|'+x.date:'r'+x.id+'|'+pt(x.pi).hn;
+const drTag=(x,bed)=>drAll()[drKey(x,bed)]?' <span class="st drt">กรอกค้าง</span>':'';
+/* อ่านค่าทั้งหมดจากฟอร์มการฟอก ใช้ทั้งตอนบันทึกและตอนเก็บค้าง */
+function readForm(ov){
+  const v=id=>$('#'+id,ov).value.trim();const r=n=>($('[name='+n+']:checked',ov)||{}).value||'';
+  const o={tS:v('tS'),tE:v('tE'),wPre:num(v('wPre')),wPost:num(v('wPost')),sPre:v('sPre'),dPre:v('dPre'),sPost:v('sPost'),dPost:v('dPost'),
+    mem:r('mem'),dzt:r('dzt'),bfr:v('bfr'),uf:v('uf'),nd:r('nd'),mode:v('mode').toUpperCase(),spec:v('spec'),va:r('va'),nurse:v('nurse'),doc:v('doc'),note:v('note'),
+    claim:r('claim')==='1',send:r('send')||'Y',right:ov.dataset.right,acc:ov.dataset.acc||'O'};
+  o.drugs=$$('[data-dn]',ov).map((s,i)=>({d:s.value,q:$('[data-dq="'+i+'"]',ov).value}));
+  o.labs=$$('[data-ln]',ov).map((s,i)=>({n:s.value,amt:$('[data-la="'+i+'"]',ov).value})).filter(l=>l.n||l.amt);
+  const hb=$('#hctBox .big',ov);
+  if(hb){const hd=($('#hctBox b',ov).innerHTML.split('<br>')[1]||'');const [dd,mm,yy]=hd.split('/');o.hct=num(hb.textContent);o.hctD=yy?(yy-543)+'-'+mm+'-'+dd:TODAY}
+  o.dzItem=o.nd==='Y'?($('#dzItem',ov)?.value||''):'';
+  return o;
+}
 function openForm({bed,recId}){
   const box=$('#topArea');if(!box)return;
   const src=bed!=null?S.beds[bed]:S.recs.find(r=>r.id===recId);if(!src)return;
-  const x=JSON.parse(JSON.stringify(src));const p=pt(x.pi);x.right=x.right||p.right;x.acc=x.acc||'O';
+  const dk=drKey(src,bed),dr=drAll()[dk];const x=JSON.parse(JSON.stringify({...src,...(dr||{})}));const p=pt(x.pi);x.right=x.right||p.right;x.acc=x.acc||'O';
   S.cur=x.pi;save();head();
   let hct=x.hct!=null?{v:x.hct,d:x.hctD||x.date}:S.hct[p.hn]||null;
   let f=fee(x.right);const rc=rcOf(x.right);
   const R=(n,opts,v)=>`<div class="rad" style="flex-direction:column;gap:0">${opts.map(([val,l])=>`<label><input type="radio" name="${n}" value="${val}" ${v===val?'checked':''}>${l}</label>`).join('')}</div>`;
   const wk=weekEsa(x.pi,x.date,x.id);
-  const body=`<div class="sx" id="fx">
+  const body=`${dr?'<div class="warn drn">ข้อมูลที่กรอกค้างไว้ ยังไม่ได้กดบันทึก กรอกต่อแล้วกด <b>บันทึก</b> ได้เลย</div>':''}<div class="sx" id="fx">
   <div>
     <div class="sxhead"><div class="bed">${pad((x.u??bed)+1)}</div>
       <div class="box">hcode<b>${esc(S.hcode||'-')}</b></div><div class="box">HN<b class="num">${p.hn}</b></div><div class="box ${green(x.right,p.hn,x.date)?'gov':''}" id="fNameBox" style="flex:1">ชื่อ<b>${esc(p.name)}</b></div></div>
@@ -438,14 +463,15 @@ function openForm({bed,recId}){
       <div class="mb"><div id="labs"></div><div><button type="button" class="btn sm" id="addLab">+ เพิ่ม LABS</button></div></div></div>
     <div class="total"><span>รวมเบิก</span><span><span id="mTot" class="num"></span> บาท</span></div>
   </div></div>`;
-  box.innerHTML=`<div class="fpanel form">${body}</div>`;const ov=box;enterNext(ov);ov.dataset.right=x.right;ov.dataset.acc=x.acc;ov.dataset.dis='';
+  let base0=null;const keep=()=>{if(base0==null||!ov.isConnected||!fp.isConnected)return;const n=readForm(ov);drPut(dk,JSON.stringify(n)===base0?null:n)};
+  box.innerHTML=`<div class="fpanel form">${body}</div>`;const fp=box.firstElementChild;const ov=box;enterNext(ov);ov.dataset.right=x.right;ov.dataset.acc=x.acc;ov.dataset.dis='';
       $$('.ftabs button',ov).forEach(b=>b.onclick=()=>{$$('.ftabs button,.fpane',ov).forEach(e=>e.classList.toggle('on',e.dataset.p===b.dataset.p))});
       const drawHct=()=>{const h=$('#hctBox',ov);
         if(hct){h.className='hct ok';h.innerHTML=`<b>✓ Hct ล่าสุด<br>${th(hct.d)}</b><span class="big num">${hct.v} %</span><button type="button" class="btn" id="hctNew">ทำใหม่</button>`}
         else{h.className='hct no';h.innerHTML=`<b>⚠ ไม่มีบันทึก<br>Hct เดิม</b><button type="button" class="btn" id="hctNew">ทำใหม่</button>`}
         $('#hctNew',ov).onclick=async()=>{const v=await ask({title:'บันทึก Hct',body:`<div class="row"><label class="f" style="flex:1">Hct (%)<input class="in num" id="hv" inputmode="decimal" autofocus value="${hct?.v??''}"></label><label class="f" style="flex:1">วันที่เจาะ<input class="in" type="date" id="hd" value="${TODAY}"></label></div><p class="muted mt2">เจาะเดือนละครั้งต้นเดือน ใช้คิดจำนวนเข็มยา</p>`,
           buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'บันทึก',cls:'pri',value:o=>({v:num($('#hv',o).value),d:$('#hd',o).value}),check:o=>{const n=num($('#hv',o).value);if(n==null||n<5||n>70){$('#hv',o).setCustomValidity('x');$('#hv',o).style.borderColor='var(--danger)';return false}return true}}]});
-          if(v){hct=v;drawHct()}}};
+          if(v){hct=v;drawHct();keep()}}};
       drawHct();
       const drawDrugs=()=>{$('#drugs',ov).innerHTML=x.drugs.map((d,i)=>`<div class="drow"><select class="in" data-dn="${i}">${DRUGS.map(n=>`<option ${n===d.d?'selected':''}>${n}</option>`).join('')}</select><input class="in n num" data-dq="${i}" value="${esc(d.q)}" inputmode="numeric" aria-label="โดส"><span class="num" style="text-align:right">${money((f.drug??0)*(num(d.q)||0))}</span><button type="button" class="btn sm redo" data-dx="${i}" aria-label="ลบยา">ลบ</button></div>`).join('')||'<span class="muted">ไม่ได้ฉีดยา</span>';
         $$('[data-dn]',ov).forEach(s=>s.onchange=()=>{x.drugs[+s.dataset.dn].d=s.value});
@@ -482,17 +508,22 @@ function openForm({bed,recId}){
         buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'เลือก',cls:'pri',value:o=>($('[name=pk]:checked',o)||{}).value||null}]});
       $('#rBtn',ov).onclick=async()=>{const v=await pick('ใช้สิทธิ์',Object.keys(RTN).map(k=>[k,RTN[k]]),x.right);if(!v||v===x.right)return;
         x.right=v;ov.dataset.right=v;f=fee(v);$('#rBtn',ov).style.setProperty('--rc',rcOf(v));$('#rCode',ov).textContent=v;$('#rTxt',ov).textContent=RTS[v];
-        const t=f.fee==null?'ยังไม่ตั้ง':Number(f.fee).toLocaleString();$('#feeR',ov).textContent='อัตรา '+t;$('#feeV',ov).textContent=t;drawDrugs();calc()};
+        const t=f.fee==null?'ยังไม่ตั้ง':Number(f.fee).toLocaleString();$('#feeR',ov).textContent='อัตรา '+t;$('#feeV',ov).textContent=t;drawDrugs();calc();keep()};
       $('#aBtn',ov).onclick=async()=>{const v=await pick('บัญชี',Object.keys(ACC).map(k=>[k,ACC[k]]),x.acc);if(!v)return;
-        x.acc=v;ov.dataset.acc=v;$('#aCode',ov).textContent=v;$('#aTxt',ov).textContent=ACC[v]};
+        x.acc=v;ov.dataset.acc=v;$('#aCode',ov).textContent=v;$('#aTxt',ov).textContent=ACC[v];keep()};
       const ufc=()=>{const a=num($('#wPre',ov).value),b=num($('#wPost',ov).value);if(a!=null&&b!=null)$('#uf',ov).value=(a-b).toFixed(1)};
       $('#wPre',ov).addEventListener('input',ufc);$('#wPost',ov).addEventListener('input',ufc);
       $('#mode',ov).oninput=e=>{$('#modeT',ov).textContent=e.target.value.toUpperCase()==='C'?'Chronic':''};
       calc();
+      /* เทียบกับค่าที่บันทึกแล้ว: เปิดดูเฉยๆ ไม่นับเป็นกรอกค้าง */
+      base0=dr?'':JSON.stringify(readForm(ov));['input','change','click'].forEach(t=>fp.addEventListener(t,e=>{if(!e.target.closest('#fSave,#fCancel,#fDel'))keep()}));
       setTimeout(()=>{const t=$('#'+(x.tS?'tE':'tS'),ov);t&&t.focus()},40);
-  $('#fCancel',ov).onclick=()=>route();
+  $('#fCancel',ov).onclick=async()=>{
+    if(drAll()[dk]){const a=await ask({title:'ยังไม่ได้บันทึก',body:'ข้อมูลที่กรอกในฟอร์มนี้ยังไม่ได้บันทึก',buttons:[{label:'กลับไปกรอกต่อ',value:null,cancel:true},{label:'ทิ้งที่กรอก',cls:'red',value:'x'},{label:'เก็บไว้ก่อน',cls:'pri',value:'k'}]});
+      if(!a)return;if(a==='x')drPut(dk)}
+    route()};
   $('#fSave',ov).onclick=()=>saveForm(ov,{bed,recId});
-  if($('#fDel',ov))$('#fDel',ov).onclick=async()=>{if(await confirmBox('ลบรายการ',`ลบ <b>${esc(p.name)}</b> ออกจากเตียง ${pad(bed+1)}? ข้อมูลที่กรอกในฟอร์มนี้จะหายไป`,'ลบรายการ',true)){S.beds[bed]=null;save();route()}};
+  if($('#fDel',ov))$('#fDel',ov).onclick=async()=>{if(await confirmBox('ลบรายการ',`ลบ <b>${esc(p.name)}</b> ออกจากเตียง ${pad(bed+1)}? ข้อมูลที่กรอกในฟอร์มนี้จะหายไป`,'ลบรายการ',true)){drPut(dk);S.beds[bed]=null;save();route()}};
   fitRows();toTop();
 }
 /* บันทึกฟอร์ม: ตรวจค่า เตือน 4 ชม. ถามยืนยัน แล้วเก็บ */
@@ -515,22 +546,17 @@ async function saveForm(ov,{bed,recId}){
   const tot=$('#mTot',ov).textContent;
   const ok=await ask({title:'บันทึกการฟอก',body:`<table class="g" style="margin-bottom:10px"><tr><th>เวลา</th><td class="num">${tS||'-'} – ${tE||'ยังไม่จำหน่าย'}</td></tr><tr><th>รวมเบิก</th><td class="num">${tot} บาท</td></tr><tr><th>ส่ง</th><td>${send==='Y'?'ส่งได้':'ยังไม่ส่ง'}</td></tr></table>
     <div class="warn">ค่า HD และ EPO จะเบิกได้ตามที่เรียกเก็บ แต่ไม่เกินอัตราที่กำหนด ค่ารักษาจะถูกปรับตามเกณฑ์โดยไม่มีการแจ้งเตือน ถ้าต้องการแก้ไขหลังส่ง ให้ใช้ระบบอุทธรณ์</div>
-    ${tE?'<p class="muted mt2">มีเวลาจำหน่ายแล้ว ชื่อจะย้ายจากตารางเตียงไปที่ บันทึกรวม</p>':'<p class="muted mt2">ยังไม่มีเวลาจำหน่าย ชื่อจะอยู่ในตารางเตียงต่อ</p>'}`,
+    ${tE?'<p class="muted mt2">มีเวลาจำหน่ายแล้ว ชื่อจะย้ายจากตารางเตียงไปที่ <b>บันทึกรวม</b>'+(send==='N'?' ยังไม่ส่งเบิก เปิดกรอกต่อได้โดยกด <b>E</b> ที่นั่น':'')+'</p>':'<p class="muted mt2">ยังไม่มีเวลาจำหน่าย ชื่อจะอยู่ในตารางเตียงต่อ</p>'}`,
     buttons:[{label:'กลับไปแก้ไข',value:false,cancel:true},{label:'บันทึก',cls:'pri',value:true}]});
   if(!ok)return;
   /* เก็บค่า */
   const isBed=bed!=null,u=bed;
   const base=isBed?S.beds[u]:S.recs.find(x=>x.id===recId);
   const x=base;
-  Object.assign(x,{tS,tE,wPre:num(v('wPre')),wPost:num(v('wPost')),sPre:v('sPre'),dPre:v('dPre'),sPost:v('sPost'),dPost:v('dPost'),
-    mem:r('mem'),dzt:r('dzt'),bfr:v('bfr'),uf:v('uf'),nd:r('nd'),mode:v('mode').toUpperCase(),spec:v('spec'),va:r('va'),nurse:v('nurse'),doc:v('doc'),note:v('note'),
-    claim:r('claim')==='1',send,right:ov.dataset.right||x.right,acc:ov.dataset.acc||'O',card:!!S.card[pt(x.pi).hn+'|'+x.date]});
-  x.drugs=$$('[data-dn]',ov).map((s,i)=>({d:s.value,q:$('[data-dq="'+i+'"]',ov).value}));
-  x.labs=$$('[data-ln]',ov).map((s,i)=>({n:s.value,amt:$('[data-la="'+i+'"]',ov).value})).filter(l=>l.n||l.amt);
-  const hb=$('#hctBox .big',ov);const hn=pt(x.pi).hn;
-  if(hb){const hv=num(hb.textContent);const hd=($('#hctBox b',ov).innerHTML.split('<br>')[1]||'');const [dd,mm,yy]=hd.split('/');const hdi=yy?(yy-543)+'-'+mm+'-'+dd:TODAY;
-    x.hct=hv;x.hctD=hdi;if(!S.hct[hn]||S.hct[hn].d<=hdi)S.hct[hn]={v:hv,d:hdi}}
-  x.form=true;x.dzItem=x.nd==='Y'?($('#dzItem',ov)?.value||''):'';
+  const dk=drKey(x,bed),hn=pt(x.pi).hn;
+  Object.assign(x,readForm(ov),{form:true,card:!!S.card[hn+'|'+x.date]});
+  if(x.hct!=null&&$('#hctBox .big',ov)&&(!S.hct[hn]||S.hct[hn].d<=x.hctD))S.hct[hn]={v:x.hct,d:x.hctD};
+  drPut(dk);
   if(isBed&&tE){
     const rec={...x,hcode:S.hcode,id:'n'+(++S.seq),u,right:x.right||pt(x.pi).right,st:send==='Y'?'ready':'draft',recNo:'',reason:''};
     S.recs.push(rec);S.beds[u]=null;stockUse(rec,'ตัดจากการฟอก');
@@ -582,7 +608,7 @@ function renderSum(){
   <div class="row mt"><span class="daytag">รายงานวันที่ ${th(selDay)}</span><button class="btn" id="openDoc" type="button">เปิดเอกสาร</button><span class="muted">ส่งได้ <b class="num">${dayAll.length-nN}</b> ราย</span>${nN?`<label class="chk"><input type="checkbox" id="showN" ${sumShowN?'checked':''}>แสดงที่ยังไม่ส่งด้วย (${nN})</label>`:''}</div>
   <div class="tw mt2"><table class="g"><thead><tr><th></th><th>hreg</th><th>hn</th><th>ชื่อ</th><th class="c">U</th><th class="c">เวร</th><th class="c">เริ่ม</th><th class="c">ถึง</th><th class="c">เบิก</th><th class="c">บัญชี</th><th class="n">เบิกเพิ่ม</th><th class="c">ส่ง</th><th>เลขรับ</th><th>เลขอนุมัติ</th><th>สถานะ</th></tr></thead><tbody>
   ${list.map(r=>{const p=pt(r.pi);const c=claimOf(r);return `<tr class="${['fix','resend','wait'].includes(r.st)?r.st:''}" data-id="${r.id}"><td class="go" style="padding:2px"><button type="button" class="btn sm" data-e="${r.id}" title="แก้ไข" ${['wait','packed','pass'].includes(r.st)?'disabled':''}>E</button></td>
-    <td>${esc(S.hcode||'-')}</td><td class="num">${p.hn}</td><td class="${green(r.right,p.hn,r.date,r)?'gov':''}">${esc(p.name)}</td><td class="c num">${pad(r.u+1)}</td><td class="c">${r.shift||''}</td><td class="c num">${r.tS||''}</td><td class="c num">${r.tE||''}</td><td class="c">${rtTag(r.right)}</td><td class="c">${r.acc||'O'}</td>
+    <td>${esc(S.hcode||'-')}</td><td class="num">${p.hn}</td><td class="${green(r.right,p.hn,r.date,r)?'gov':''}">${esc(p.name)}${drTag(r)}</td><td class="c num">${pad(r.u+1)}</td><td class="c">${r.shift||''}</td><td class="c num">${r.tS||''}</td><td class="c num">${r.tE||''}</td><td class="c">${rtTag(r.right)}</td><td class="c">${r.acc||'O'}</td>
     <td class="n num">${c.unset&&!c.total?'ยังไม่ตั้ง':money(c.total)}</td><td class="c">${r.send==='N'?'N':'Y'}</td><td class="num">${r.recNo||''}</td><td class="num">${esc(r.appr||'')}</td><td>${stTag(r.st)}${r.reason?` <span class="muted">${r.st==='fix'?'':'ครั้งก่อนไม่ผ่าน: '}${esc(r.reason)}</span>`:''}</td></tr>`}).join('')||'<tr><td colspan="15" class="empty">ไม่มีรายการที่ส่งได้ในวันนี้</td></tr>'}
   </tbody></table></div>
   <div class="legend mt2"><span><span class="st" style="background:var(--gov)">ชื่อสีเขียว</span> ข้าราชการ อ่านบัตรแล้ว</span><span>สีแถว:</span><span><span class="st fix">ต้องแก้ไข</span> ไม่ผ่าน กด E เพื่อแก้</span><span><span class="st resend">แก้แล้ว รอส่ง</span> แก้แล้ว รอจัดเก็บและส่งอีกรอบ</span><span><span class="st wait">ส่งแล้ว รอตอบ</span></span><span><span class="st">ผ่าน</span> ไม่มีสี มีเลขรับ</span></div>`;
@@ -1199,6 +1225,7 @@ async function restoreAll(o){
   if(!await confirmBox('กู้คืนข้อมูลทั้งหมด',`หน่วย <b class="num">${esc(h||'ยังไม่ระบุรหัส')}</b>${when}<br><b>ในไฟล์:</b> ${bkCount(d,P)}<br><b>ในเครื่องตอนนี้:</b> ${now}<br>ข้อมูลในเครื่องของหน่วยนี้จะถูกแทนที่ทั้งหมดและย้อนกลับไม่ได้`,'กู้คืน',true))return;
   const n={...d,hcode:h,base:false,reg:1,newP:P,cur:null,shared:c&&c.v===2?!!c.shared:!!d.shared};
   try{localStorage.setItem(k,JSON.stringify(n))}catch(x){await info('กู้คืนไม่ได้','พื้นที่เก็บข้อมูลของเบราว์เซอร์ไม่พอ ข้อมูลเดิมยังอยู่ครบ');return}
+  localStorage.removeItem('hd2Dr:'+h);
   if(h)localStorage.setItem('hd2Unit',h);
   KEY=k;S=load();if(h)ownBy(h);addNewP();S.hcodeName=S0().name||'';applyFee();save();head();renderSet();saved('กู้คืนแล้ว')}
 /* ไฟล์สำรอง: ข้อมูลทั้งหมดของหน่วยที่เปิดอยู่ (S ทั้งชุด + ทะเบียน P ตามลำดับเดิม เพราะรายการฟอกอ้างผู้ป่วยด้วยลำดับ) */

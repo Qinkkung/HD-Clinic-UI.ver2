@@ -827,3 +827,6 @@ body.printrep,html:has(body.printrep){background:#fff!important}
 #nCard:empty,#nErr:empty{display:none}
 .nrow>.f{flex:1 1 0;min-width:0}
 @media (max-width:767px){.dlg .btn.card{width:100%}.nrow>.f:first-child{flex:1 0 100%}}
+/*b320 ข้อมูลที่กรอกค้างในฟอร์มการฟอก */
+.st.drt{background:#FFF3C4;color:#5C4300;border:1px solid #E0C15A;white-space:nowrap}
+.warn.drn{margin-bottom:10px}
