@@ -837,3 +837,18 @@ body.printrep,html:has(body.printrep){background:#fff!important}
   .top .ttl{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}
 }
 @media (min-width:768px) and (max-width:1023px){.top .ttl{left:192px;transform:translateY(-50%);text-align:left}}
+/*b340 รับผู้ป่วยส่งต่อ: ค้นหาในหน้า HREG + HN แล้วขึ้นการ์ดชื่อ */
+.rfp{border:1px solid var(--line);border-radius:var(--r);background:var(--panel);padding:12px 14px 14px;margin-bottom:16px}
+.rfp h3,.rfh{font-size:16px;margin:0 0 8px}
+.rfg{display:grid;grid-template-columns:150px minmax(0,260px) minmax(0,200px) auto;gap:10px;align-items:end;justify-content:start}
+.rfc{margin-top:12px;padding:14px;background:#fff;border:1px solid #9CCBAE;border-radius:var(--r);max-width:640px}
+.rfn{font-size:18px;font-weight:700;padding:2px 0}
+.rff{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:12px}
+.rff .f{flex:0 1 200px;min-width:0}
+.rff .btn{min-width:110px}
+@media (max-width:767px){
+  .rfg{grid-template-columns:120px minmax(0,1fr)}
+  .rfg .rfa,.rfg .btn{grid-column:1/-1}
+  .rff .f{flex:1 1 130px}
+  .rff .btn{flex:1 1 100%}
+}

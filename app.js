@@ -774,11 +774,17 @@ function renderReg(){
   const due=new Date(S.sks||TODAY);due.setDate(due.getDate()+15);const over=!S.sks||iso(due)<=TODAY;
   $('#main').innerHTML=`<div class="tabs"><button type="button" data-r="reg" class="${regTab==='reg'?'on':''}">ทะเบียน</button><button type="button" data-r="ref" class="${regTab==='ref'?'on':''}">ผู้ป่วยส่งต่อ</button></div>
   <div class="sheet"><div class="reg ${regTab==='ref'?'one':''}"><div style="min-width:0">
+    ${regTab==='ref'?`<div class="rfp"><h3>รับผู้ป่วยส่งต่อ</h3><div class="rfg">
+      <label class="f">HREG (รหัส รพ.) *<input class="in num" id="aH" maxlength="5" autocomplete="off" placeholder="5 หลัก"></label>
+      <label class="f">HN ที่ รพ. เดิม *<input class="in num" id="aN" autocomplete="off"></label>
+      <label class="f rfa" style="color:var(--danger)">เลขอนุมัติ<input class="in" id="aA" autocomplete="off"></label>
+      <button class="btn pri" id="aGo" type="button">ค้นหา</button></div><div id="aOut" role="status"></div></div>
+      <h3 class="rfh">คนไข้ที่จำหน่าย / ส่งต่อไปแล้ว</h3>`:''}
     <div class="row rsr"><label class="f search" style="flex:1">ค้นหาชื่อหรือ HN<input class="in" id="rq" autocomplete="off" placeholder="พิมพ์ชื่อหรือ HN"></label>
       <label class="f" style="width:170px">สิทธิ์<select class="in" id="rr"><option value="">ทุกสิทธิ์</option>${Object.keys(RTN).map(k=>`<option value="${k}">${k} ${RTN[k]}</option>`).join('')}</select></label>
-      ${regTab==='ref'?'<button class="btn pri" id="admit" type="button" style="align-self:flex-end">รับเข้ารักษา</button>':'<button class="btn" id="newPt" type="button" style="align-self:flex-end">เพิ่มผู้ป่วยใหม่</button>'}</div>
+      ${regTab==='ref'?'':'<button class="btn" id="newPt" type="button" style="align-self:flex-end">เพิ่มผู้ป่วยใหม่</button>'}</div>
     <div class="tw mt2"><table class="g"><thead><tr><th>hreg</th><th>hn</th><th>name</th><th>flag</th><th>T</th><th>last sess</th><th class="c">u</th><th class="c">sh</th><th class="n">BF</th><th class="c">PT</th><th class="n">payrate</th><th>Last Update</th><th>Auth Code</th></tr></thead><tbody id="rl" class="${PT_EDIT?'':'ro'}"></tbody></table></div>
-    <p class="muted mt2">${regTab==='reg'?'คนไข้ทั้งหมดของหน่วย รวมคนที่เคยฟอกแล้วย้ายไป'+(PT_EDIT?' · คลิกชื่อเพื่อดูหรือแก้ข้อมูล':''):'คนไข้ที่จำหน่าย/ส่งต่อ · คนไข้มาใหม่หรือรับส่งต่อที่สิทธิ์ผ่านแล้ว กด รับเข้ารักษา'}</p></div>
+    <p class="muted mt2">${regTab==='reg'?'คนไข้ทั้งหมดของหน่วย รวมคนที่เคยฟอกแล้วย้ายไป'+(PT_EDIT?' · คลิกชื่อเพื่อดูหรือแก้ข้อมูล':''):'รับคนไข้จากที่อื่น หรือคนที่เคยออกไปแล้วกลับมา ค้นหาด้วยรหัส รพ. และ HN ด้านบน'}</p></div>
   ${regTab==='ref'?'':`<div class="panel sksbox"><button class="btn pri" id="sks" type="button" style="width:100%">ตรวจ สกส.</button>
     <p class="muted" style="margin:8px 0 0">ปรับปรุงข้อมูลล่าสุด<br><b class="num">${th(S.sks)}</b></p>
     <p class="muted" style="margin:6px 0">ต้องกดทุก 15 วัน คนไข้ที่รับใหม่จึงจะเข้าฐานข้อมูลกลาง</p>
@@ -792,28 +798,52 @@ function renderReg(){
     if(PT_EDIT)$$('#rl tr[data-i]').forEach(tr=>tr.onclick=()=>ptForm(+tr.dataset.i))};
   $('#rq').oninput=draw;$('#rr').onchange=draw;draw();
   if($('#sks'))$('#sks').onclick=async()=>{if(await confirmBox('ตรวจ สกส.','ส่งรายชื่อคนไข้ที่รับใหม่และปรับปรุงข้อมูลสิทธิ์ล่าสุดจาก สกส.','ปรับปรุงข้อมูล')){S.sks=TODAY;save();renderReg()}};
-  if($('#admit'))$('#admit').onclick=admit;
+  if($('#aGo'))referUI();
   if($('#newPt'))$('#newPt').onclick=()=>newPatient();
 }
 /* รับผู้ป่วยส่งต่อ (คู่มือเดิมหน้า 15-17): HREG = รหัสโรงพยาบาลที่ส่งมา, HNR = HN ของโรงพยาบาลนั้น ไม่ใช่ HN ของหน่วยเรา
-   หาจากในเครื่อง: รหัสของหน่วยเราเอง = หา HN ในทะเบียน, HNR แบบ /เลขบัตร = หาเลขบัตร, รพ. อื่น = หาคนที่เคยรับจาก HREG+HNR นี้ (S.pts[hn].ref)
-   เชื่อม สกส. แล้วให้ดึงข้อมูลผู้ป่วยตรงที่ขึ้น "ยังดึงข้อมูลไม่ได้" */
-async function admit(){
-  const v=await ask({title:'รับผู้ป่วยส่งต่อ/ผู้ป่วยใหม่',body:`<label class="f">HREG (รหัสโรงพยาบาลที่ส่งมา) *<input class="in num" id="aH" maxlength="5" autocomplete="off" placeholder="5 หลัก" autofocus></label>
-    <label class="f mt2">HNR (HN ที่โรงพยาบาลเดิม) *<input class="in num" id="aN" autocomplete="off"></label>
-    <label class="f mt2" style="color:var(--danger)">เลขอนุมัติ<input class="in" id="aA"></label><div id="aOut" class="mt2"></div>`,
-    buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'ค้นหา',cls:'pri',value:o=>({hreg:$('#aH',o).value.trim().toUpperCase(),hnr:$('#aN',o).value.trim(),appr:$('#aA',o).value.trim()}),
-      check:o=>{const h=$('#aH',o).value.trim(),n=$('#aN',o).value.trim();const e=!h?['aH','กรอกรหัสโรงพยาบาลที่ส่งมา']:!/^[0-9A-Za-z]{5}$/.test(h)?['aH','รหัสโรงพยาบาลต้องมี 5 หลัก']:!n?['aN','กรอก HN ที่โรงพยาบาลเดิม']:null;
-        $('#aOut',o).innerHTML=e?`<div class="bad">${e[1]}</div>`:'';if(e)$('#'+e[0],o).focus();return !e}}],
-    onOpen:o=>enterNext(o)});
-  if(!v)return;
-  const own=v.hreg===S.hcode,cid=v.hnr[0]==='/'?v.hnr.replace(/\D/g,''):'';
-  const i=cid?D.P.findIndex((_,k)=>(pt(k).cid||'').replace(/\D/g,'')===cid):own?D.P.findIndex(p=>p[0]===v.hnr):D.P.findIndex(p=>{const f=(S.pts[p[0]]||{}).ref;return f&&f.hreg===v.hreg&&f.hnr===v.hnr});
-  if(i>=0){const p=pt(i);if(p.status!=='active'){if(await confirmBox('พบในทะเบียน',`HN ${p.hn} ${esc(p.name)} อยู่ในสถานะ จำหน่าย / ส่งต่อ<br>รับกลับเข้ารักษา?`,'รับเข้ารักษา')){S.pts[p.hn]={...(S.pts[p.hn]||{}),status:'active'};save();renderReg()}}
-    else info('พบในทะเบียน',`HN ${p.hn} ${esc(p.name)} ฟอกอยู่แล้ว`);return}
-  if(own){if(await confirmBox('ไม่พบ HN นี้ในทะเบียน',`ไม่พบ HN <b>${esc(v.hnr)}</b><br>ถ้าเป็นคนไข้ในระบบเบิก ต้องกด ตรวจ สกส. เพื่อดึงข้อมูลสิทธิ์ก่อน<br>ถ้าเป็นคนไข้นอกระบบ เพิ่มเป็นผู้ป่วยใหม่ได้เลย`,'เพิ่มผู้ป่วยใหม่'))newPatient(cid?'':v.hnr);return}
-  if(await confirmBox('ยังดึงข้อมูลไม่ได้',`โรงพยาบาล <b class="num">${esc(v.hreg)}</b> · HNR <b class="num">${esc(v.hnr)}</b><br>ไม่พบในทะเบียนของหน่วยนี้ และยังไม่ได้เชื่อมกับ สกส. จึงดึงข้อมูลจากโรงพยาบาลเดิมมาให้ไม่ได้<br>ถ้ามีหนังสือส่งต่ออยู่ กรอกข้อมูลเองได้`,'กรอกข้อมูลเอง'))newPatient('',{...v,cid});
+   หาในเครื่องก่อน: รหัสของหน่วยเราเอง = หา HN ในทะเบียน, HNR แบบ /เลขบัตร = หาเลขบัตร, รพ. อื่น = คนที่เคยรับจาก HREG+HNR นี้ (S.pts[hn].ref)
+   ไม่เจอแล้วจึงถาม สกส.: กำหนด window.HD_REFER = async ({hreg,hnr,appr}) => ({name,cid,dob,sex,right}) ไม่พบให้คืน null */
+function referFind(v){const cid=v.hnr[0]==='/'?v.hnr.replace(/\D/g,''):'';
+  return cid?byCid(cid):v.hreg===S.hcode?D.P.findIndex(p=>p[0]===v.hnr):D.P.findIndex(p=>{const f=(S.pts[p[0]]||{}).ref;return f&&f.hreg===v.hreg&&f.hnr===v.hnr})}
+function referUI(){
+  const out=$('#aOut'),val=()=>({hreg:$('#aH').value.trim().toUpperCase(),hnr:$('#aN').value.trim(),appr:$('#aA').value.trim()});let run=0,tm=0;
+  const card=(p,sub,foot)=>{out.innerHTML=`<div class="rfc"><div class="cardok"><div class="tick">✓</div><div style="flex:1;min-width:0">${sub?`<div class="muted">${sub}</div>`:''}
+    <div class="rfn">${esc(p.name)}</div>${p.right?`<div class="mt2">สิทธิ์ ${rtTag(p.right)} ${RTN[p.right]}</div>`:''}</div></div>${foot}</div>`};
+  const local=i=>{const p=pt(i),on=p.status==='active';
+    card(p,`<b class="num">HN ${esc(p.hn)}</b> · ${on?'ฟอกอยู่ในหน่วยนี้':'จำหน่าย / ส่งต่อไปแล้ว'}`,on?'<div class="ok mt2">อยู่ในทะเบียนแล้ว ไม่ต้องรับซ้ำ</div>':'<div class="rff"><button class="btn pri" id="aIn" type="button">รับเข้า</button></div>');
+    if(!on)$('#aIn').onclick=async()=>{S.pts[p.hn]={...(S.pts[p.hn]||{}),status:'active'};save();await referDone(p.hn,p.name,p.right)}};
+  const remote=(v,q)=>{const d=cardData(q),right=RTN[q.right]?q.right:'';const dup=byCid(d.cid);if(dup>=0)return local(dup);
+    card({name:d.name,right},`ส่งมาจาก รพ. <b class="num">${esc(v.hreg)}</b> · HN เดิม <b class="num">${esc(v.hnr)}</b>`,`<div class="rff"><label class="f">HN ของหน่วยเรา *<input class="in num" id="aHN" autocomplete="off"></label>
+      ${right?'':`<label class="f">สิทธิ์ *<select class="in" id="aR"><option value="">— เลือก —</option>${Object.keys(RTN).map(k=>`<option value="${k}">${k} ${RTN[k]}</option>`).join('')}</select></label>`}
+      <button class="btn pri" id="aIn" type="button">รับเข้า</button></div><div id="aErr"></div>`);
+    $('#aIn').onclick=async()=>{const hn=$('#aHN').value.trim(),rt=right||$('#aR').value;
+      const e=!hn?'กรอก HN ของหน่วยเรา':D.P.some(p=>p[0]===hn)?'HN นี้มีในทะเบียนแล้ว':!rt?'เลือกสิทธิ์':'';$('#aErr').innerHTML=e?`<div class="bad mt2">${e}</div>`:'';if(e)return;
+      addPt({hn,name:d.name,cid:d.cid,dob:d.dob,sex:d.sex,right:rt},v);await referDone(hn,d.name,rt)};
+    $('#aHN').onkeydown=e=>{if(e.key==='Enter')$('#aIn').click()};$('#aHN').focus()};
+  /* ask=false: หาเองตอนพิมพ์ ขึ้นการ์ดเมื่อเจอในเครื่อง · ask=true: กดค้นหา หรือ Enter แจ้งผลเสมอ */
+  const go=async ask=>{const n=++run,v=val();
+    const e=!v.hreg?['aH','กรอกรหัสโรงพยาบาลที่ส่งมา']:!/^[0-9A-Z]{5}$/.test(v.hreg)?['aH','รหัสโรงพยาบาลต้องมี 5 หลัก']:!v.hnr?['aN','กรอก HN ที่โรงพยาบาลเดิม']:null;
+    if(e){out.innerHTML=ask?`<div class="bad mt2">${e[1]}</div>`:'';if(ask)$('#'+e[0]).focus();return}
+    const i=referFind(v);if(i>=0)return local(i);out.innerHTML='';if(!ask)return;
+    const self=v.hreg===S.hcode,cid=v.hnr[0]==='/'?v.hnr.replace(/\D/g,''):'';let q=null,bad=false;
+    if(!self&&typeof window.HD_REFER==='function'){out.innerHTML='<div class="cardw"><div class="spin"></div>กำลังค้นหา…</div>';
+      try{q=await window.HD_REFER(v)}catch(x){bad=true}if(n!==run||!out.isConnected)return;if(q&&q.name)return remote(v,q)}
+    out.innerHTML=`<div class="warn mt2">${self?`ไม่พบ HN <b class="num">${esc(v.hnr)}</b> ในทะเบียนของหน่วยนี้`
+      :typeof window.HD_REFER!=='function'?'ยังไม่ได้เชื่อมกับ สกส. จึงดึงชื่อคนไข้จากโรงพยาบาลเดิมมาไม่ได้ ถ้ามีหนังสือส่งต่ออยู่ กรอกข้อมูลเองได้'
+      :bad?'ติดต่อ สกส. ไม่ได้ ลองค้นหาอีกครั้ง หรือกรอกข้อมูลเองจากหนังสือส่งต่อ':'ไม่พบคนไข้นี้ ตรวจรหัส รพ. และ HN อีกครั้ง หรือกรอกข้อมูลเองจากหนังสือส่งต่อ'}
+      <div class="rff"><button class="btn" id="aMan" type="button">${self?'เพิ่มผู้ป่วยใหม่':'กรอกข้อมูลเอง'}</button></div></div>`;
+    $('#aMan').onclick=()=>self?newPatient(cid?'':v.hnr):newPatient('',{...v,cid})};
+  ['aH','aN'].forEach(id=>{const e=$('#'+id);e.oninput=()=>{run++;clearTimeout(tm);out.innerHTML='';if(id==='aH'&&e.value.trim().length===5)$('#aN').focus();tm=setTimeout(()=>{if(out.isConnected)go(false)},300)}});
+  ['aH','aN','aA'].forEach(id=>{$('#'+id).onkeydown=e=>{if(e.key!=='Enter')return;e.preventDefault();clearTimeout(tm);if(id==='aH'&&!$('#aN').value.trim())$('#aN').focus();else go(true)}});
+  $('#aGo').onclick=()=>{clearTimeout(tm);go(true)};
 }
+async function referDone(hn,name,right){
+  await info('รับเข้าแล้ว',`HN <b>${esc(hn)}</b> ${esc(name)} สิทธิ์ ${rtTag(right)} ${RTN[right]}<br>รับเข้าเตียงได้จากปุ่ม เลือกผู้ป่วย ในหน้าบันทึก HD`);regTab='reg';renderReg()}
+/* เพิ่มคนเข้าทะเบียน (ต่อท้าย ลำดับเดิมไม่ขยับ) ref = ข้อมูลส่งต่อ */
+function addPt(v,ref){
+  const row=[v.hn,v.name,{C:'COCD',S:'SOCD',U:'UC',X:'CASH'}[v.right],'active'];S.newP=S.newP||[];S.newP.push(row);D.P.push(row);
+  S.pts[v.hn]={...(S.pts[v.hn]||{}),name:v.name,right:v.right,cid:v.cid,dob:v.dob,sex:v.sex,status:'active',addAt:TODAY,...(ref?{ref:{hreg:ref.hreg,hnr:ref.hnr,appr:ref.appr}}:{})};save()}
 /* ข้อมูลจากเครื่องอ่านบัตร → ค่าที่ใส่ในฟอร์มได้
    วันเกิดรับได้ทั้ง 1990-01-31, 25330131 และ 31/01/2533 (ปี พ.ศ. แปลงเป็น ค.ศ. ให้) เพศรับ ชาย/หญิง, 1/2, M/F */
 const cardData=v=>{const d=String(v.dob||'').trim();let y,m,a;const q=/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/.exec(d);
@@ -839,7 +869,6 @@ async function cardToForm(o){
 }
 /* เพิ่มผู้ป่วยใหม่ที่ไม่อยู่ในระบบเบิก (โปรแกรมเดิม: เพิ่มผู้ป่วยนอกระบบ) */
 async function newPatient(hn0='',ref=null){
-  const RC={C:'COCD',S:'SOCD',U:'UC',X:'CASH'};
   const v=await ask({title:ref?'รับผู้ป่วยส่งต่อ':'เพิ่มผู้ป่วยใหม่',body:`<p class="muted" style="margin:0 0 8px">${ref?`ส่งมาจากโรงพยาบาล <b class="num">${esc(ref.hreg)}</b> · HNR <b class="num">${esc(ref.hnr)}</b>`:'ผู้ป่วยที่ยังไม่อยู่ในทะเบียน เช่น จ่ายเอง หรือสิทธิ์อื่นๆ'}</p>
     <button type="button" class="btn card" id="nRead"><span class="cic" aria-hidden="true"></span>อ่านบัตร</button>
     <div id="nCard" class="mt2" role="status"></div>
@@ -856,8 +885,7 @@ async function newPatient(hn0='',ref=null){
         $('#nErr',o).innerHTML=e?`<div class="bad">${e}</div>`:'';return !e},
       value:o=>({hn:$('#nH',o).value.trim(),name:$('#nN',o).value.trim(),cid:$('#nC',o).value.trim(),dob:$('#nB',o).value,sex:$('#nS',o).value,right:$('#nR',o).value})}]});
   if(!v)return;
-  const row=[v.hn,v.name,RC[v.right],'active'];S.newP=S.newP||[];S.newP.push(row);D.P.push(row);
-  S.pts[v.hn]={...(S.pts[v.hn]||{}),name:v.name,right:v.right,cid:v.cid,dob:v.dob,sex:v.sex,status:'active',addAt:TODAY,...(ref?{ref:{hreg:ref.hreg,hnr:ref.hnr,appr:ref.appr}}:{})};save();
+  addPt(v,ref);
   await info(ref?'รับผู้ป่วยส่งต่อแล้ว':'เพิ่มผู้ป่วยแล้ว',`HN <b>${esc(v.hn)}</b> ${esc(v.name)} สิทธิ์ ${rtTag(v.right)} ${RTN[v.right]}<br>รับเข้าเตียงได้จากปุ่ม เลือกผู้ป่วย ในหน้าบันทึก HD`);
   if(PT_EDIT)ptForm(D.P.length-1);else{regTab='reg';renderReg()}
 }
