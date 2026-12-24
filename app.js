@@ -774,40 +774,49 @@ function renderReg(){
   const due=new Date(S.sks||TODAY);due.setDate(due.getDate()+15);const over=!S.sks||iso(due)<=TODAY;
   $('#main').innerHTML=`<div class="tabs"><button type="button" data-r="reg" class="${regTab==='reg'?'on':''}">ทะเบียน</button><button type="button" data-r="ref" class="${regTab==='ref'?'on':''}">ผู้ป่วยส่งต่อ</button></div>
   <div class="sheet"><div class="reg ${regTab==='ref'?'one':''}"><div style="min-width:0">
-    ${regTab==='ref'?`<div class="rfp"><h3>รับผู้ป่วยส่งต่อ</h3><div class="rfg">
-      <label class="f">HREG (รหัส รพ.) *<input class="in num" id="aH" maxlength="5" autocomplete="off" placeholder="5 หลัก"></label>
-      <label class="f">HN ที่ รพ. เดิม *<input class="in num" id="aN" autocomplete="off"></label>
+    ${regTab==='ref'?`<div class="rfg">
+      <label class="f">HREG (รหัส รพ.)<input class="in num" id="aH" maxlength="5" autocomplete="off" placeholder="5 หลัก"></label>
+      <label class="f">ชื่อหรือ HN<input class="in" id="aN" autocomplete="off" placeholder="พิมพ์ชื่อหรือ HN"></label>
       <label class="f rfa" style="color:var(--danger)">เลขอนุมัติ<input class="in" id="aA" autocomplete="off"></label>
-      <button class="btn pri" id="aGo" type="button">ค้นหา</button></div><div id="aOut" role="status"></div></div>
-      <h3 class="rfh">คนไข้ที่จำหน่าย / ส่งต่อไปแล้ว</h3>`:''}
-    <div class="row rsr"><label class="f search" style="flex:1">ค้นหาชื่อหรือ HN<input class="in" id="rq" autocomplete="off" placeholder="พิมพ์ชื่อหรือ HN"></label>
+      <button class="btn pri" id="aGo" type="button">ค้นหา</button></div><div id="aOut" role="status"></div>`
+    :`<div class="row rsr"><label class="f search" style="flex:1">ค้นหาชื่อหรือ HN<input class="in" id="rq" autocomplete="off" placeholder="พิมพ์ชื่อหรือ HN"></label>
       <label class="f" style="width:170px">สิทธิ์<select class="in" id="rr"><option value="">ทุกสิทธิ์</option>${Object.keys(RTN).map(k=>`<option value="${k}">${k} ${RTN[k]}</option>`).join('')}</select></label>
-      ${regTab==='ref'?'':'<button class="btn" id="newPt" type="button" style="align-self:flex-end">เพิ่มผู้ป่วยใหม่</button>'}</div>
-    <div class="tw mt2"><table class="g"><thead><tr><th>hreg</th><th>hn</th><th>name</th><th>flag</th><th>T</th><th>last sess</th><th class="c">u</th><th class="c">sh</th><th class="n">BF</th><th class="c">PT</th><th class="n">payrate</th><th>Last Update</th><th>Auth Code</th></tr></thead><tbody id="rl" class="${PT_EDIT?'':'ro'}"></tbody></table></div>
-    <p class="muted mt2">${regTab==='reg'?'คนไข้ทั้งหมดของหน่วย รวมคนที่เคยฟอกแล้วย้ายไป'+(PT_EDIT?' · คลิกชื่อเพื่อดูหรือแก้ข้อมูล':''):'รับคนไข้จากที่อื่น หรือคนที่เคยออกไปแล้วกลับมา ค้นหาด้วยรหัส รพ. และ HN ด้านบน'}</p></div>
+      <button class="btn" id="newPt" type="button" style="align-self:flex-end">เพิ่มผู้ป่วยใหม่</button></div>`}
+    <div class="tw mt2"><table class="g"><thead><tr>${regTab==='ref'?'<th></th>':''}<th>hreg</th><th>hn</th><th>name</th><th>flag</th><th>T</th><th>last sess</th><th class="c">u</th><th class="c">sh</th><th class="n">BF</th><th class="c">PT</th><th class="n">payrate</th><th>Last Update</th><th>Auth Code</th></tr></thead><tbody id="rl" class="${PT_EDIT?'':'ro'}"></tbody></table></div>
+    <p class="muted mt2">${regTab==='reg'?'คนไข้ทั้งหมดของหน่วย รวมคนที่เคยฟอกแล้วย้ายไป'+(PT_EDIT?' · คลิกชื่อเพื่อดูหรือแก้ข้อมูล':''):'ตารางนี้คือคนไข้ที่จำหน่ายหรือส่งต่อไปแล้ว กด เลือก เพื่อรับกลับเข้ามา'}</p></div>
   ${regTab==='ref'?'':`<div class="panel sksbox"><button class="btn pri" id="sks" type="button" style="width:100%">ตรวจ สกส.</button>
     <p class="muted" style="margin:8px 0 0">ปรับปรุงข้อมูลล่าสุด<br><b class="num">${th(S.sks)}</b></p>
     <p class="muted" style="margin:6px 0">ต้องกดทุก 15 วัน คนไข้ที่รับใหม่จึงจะเข้าฐานข้อมูลกลาง</p>
     ${!S.sks?'<div class="bad">ยังไม่เคยปรับปรุงข้อมูล</div>':over?`<div class="bad">เลยกำหนดแล้ว (ครบ ${th(iso(due))})</div>`:`<div class="ok">ครั้งถัดไป ${th(iso(due))}</div>`}</div>`}
   </div></div>`;
   $$('[data-r]').forEach(b=>b.onclick=()=>{regTab=b.dataset.r;renderReg()});
-  const draw=()=>{const q=$('#rq').value.trim().toLowerCase(),rr=$('#rr').value;
-    const L=D.P.map((_,i)=>pt(i)).filter(p=>(!q||p.hn.includes(q)||p.name.toLowerCase().includes(q))&&(!rr||p.right===rr)&&(regTab==='reg'||p.status!=='active'));
+  const inRef=regTab==='ref';
+  const draw=()=>{const q=inRef?'':$('#rq').value.trim().toLowerCase(),rr=inRef?'':$('#rr').value;
+    const L=inRef?referHits(referVal()):D.P.map((_,i)=>pt(i)).filter(p=>(!q||p.hn.includes(q)||p.name.toLowerCase().includes(q))&&(!rr||p.right===rr));
     $('#rl').innerHTML=L.map(p=>{const l=lastSess(p.i);const r=S.recs.filter(x=>x.pi===p.i).sort((a,b)=>b.date.localeCompare(a.date))[0];const f=fee(p.right).fee;const o=S.pts[p.hn]||{};
-      return `<tr data-i="${p.i}" class="${p.status!=='active'?'out':''}"><td>${esc(S.hcode||'-')}</td><td class="num">${p.hn}</td><td class="${green(p.right,p.hn)?'gov':''}">${esc(p.name)}</td><td class="c">${p.status!=='active'?'E':''}</td><td></td><td class="num">${l?th(l)+' '+(r?.tS||''):''}</td><td class="c num">${r?pad(r.u+1):''}</td><td class="c">${r?r.shift:''}</td><td class="n num">${r?.bfr||''}</td><td class="c">${rtTag(p.right)}</td><td class="n num">${f==null?'':f}</td><td class="num">${o.upd?th(o.upd):''}</td><td class="num">${esc(o.auth||'')}</td></tr>`}).join('')||`<tr><td colspan="13" class="empty"><div class="rnone">${D.P.length?'ไม่พบชื่อที่ค้นหา':'หน่วยนี้ยังไม่มีผู้ป่วยในทะเบียน กด เพิ่มผู้ป่วยใหม่ เพื่อเริ่ม'}</div></td></tr>`;
+      return `<tr data-i="${p.i}" class="${p.status!=='active'?'out':''}">${inRef?`<td class="c">${p.status!=='active'?`<button class="btn sm" data-pick="${p.i}" type="button">เลือก</button>`:'ฟอกอยู่'}</td>`:''}<td>${esc(S.hcode||'-')}</td><td class="num">${p.hn}</td><td class="${green(p.right,p.hn)?'gov':''}">${esc(p.name)}</td><td class="c">${p.status!=='active'?'E':''}</td><td></td><td class="num">${l?th(l)+' '+(r?.tS||''):''}</td><td class="c num">${r?pad(r.u+1):''}</td><td class="c">${r?r.shift:''}</td><td class="n num">${r?.bfr||''}</td><td class="c">${rtTag(p.right)}</td><td class="n num">${f==null?'':f}</td><td class="num">${o.upd?th(o.upd):''}</td><td class="num">${esc(o.auth||'')}</td></tr>`}).join('')||`<tr><td colspan="${inRef?14:13}" class="empty"><div class="rnone">${inRef?($('#aH').value.trim()||$('#aN').value.trim()?'ไม่พบในหน่วยนี้':'ยังไม่มีคนไข้ที่จำหน่ายหรือส่งต่อ'):D.P.length?'ไม่พบชื่อที่ค้นหา':'หน่วยนี้ยังไม่มีผู้ป่วยในทะเบียน กด เพิ่มผู้ป่วยใหม่ เพื่อเริ่ม'}</div></td></tr>`;
     if(PT_EDIT)$$('#rl tr[data-i]').forEach(tr=>tr.onclick=()=>ptForm(+tr.dataset.i))};
-  $('#rq').oninput=draw;$('#rr').onchange=draw;draw();
+  if(inRef)referUI(draw);else{$('#rq').oninput=draw;$('#rr').onchange=draw}draw();
   if($('#sks'))$('#sks').onclick=async()=>{if(await confirmBox('ตรวจ สกส.','ส่งรายชื่อคนไข้ที่รับใหม่และปรับปรุงข้อมูลสิทธิ์ล่าสุดจาก สกส.','ปรับปรุงข้อมูล')){S.sks=TODAY;save();renderReg()}};
-  if($('#aGo'))referUI();
   if($('#newPt'))$('#newPt').onclick=()=>newPatient();
 }
 /* รับผู้ป่วยส่งต่อ (คู่มือเดิมหน้า 15-17): HREG = รหัสโรงพยาบาลที่ส่งมา, HNR = HN ของโรงพยาบาลนั้น ไม่ใช่ HN ของหน่วยเรา
    หาในเครื่องก่อน: รหัสของหน่วยเราเอง = หา HN ในทะเบียน, HNR แบบ /เลขบัตร = หาเลขบัตร, รพ. อื่น = คนที่เคยรับจาก HREG+HNR นี้ (S.pts[hn].ref)
    ไม่เจอแล้วจึงถาม สกส.: กำหนด window.HD_REFER = async ({hreg,hnr,appr}) => ({name,cid,dob,sex,right}) ไม่พบให้คืน null */
-function referFind(v){const cid=v.hnr[0]==='/'?v.hnr.replace(/\D/g,''):'';
-  return cid?byCid(cid):v.hreg===S.hcode?D.P.findIndex(p=>p[0]===v.hnr):D.P.findIndex(p=>{const f=(S.pts[p[0]]||{}).ref;return f&&f.hreg===v.hreg&&f.hnr===v.hnr})}
-function referUI(){
-  const out=$('#aOut'),val=()=>({hreg:$('#aH').value.trim().toUpperCase(),hnr:$('#aN').value.trim(),appr:$('#aA').value.trim()});let run=0,tm=0;
+const referVal=()=>({hreg:$('#aH').value.trim().toUpperCase(),hnr:$('#aN').value.trim(),appr:$('#aA').value.trim()});
+const hasNum=t=>/[0-9]/.test(t);
+/* แถวในตาราง: ไม่พิมพ์ = คนที่จำหน่าย/ส่งต่อ, พิมพ์แล้วรวมคนที่ฟอกอยู่ด้วย จะได้รู้ว่ามีอยู่แล้ว · รหัส รพ. อื่นครบ 5 หลัก เทียบ HN เดิม ไม่เทียบ HN ของเรา */
+function referHits(v){const q=v.hnr.toLowerCase(),h=v.hreg,other=h.length===5&&h!==S.hcode,cid=q[0]==='/'?q.replace(/\D/g,''):'';
+  return D.P.map((_,i)=>pt(i)).filter(p=>{const f=(S.pts[p.hn]||{}).ref||{};
+    if(cid)return cid.length===13&&(p.cid||'').replace(/\D/g,'')===cid;
+    if(h&&!String(S.hcode||'').startsWith(h)&&!(f.hreg||'').startsWith(h))return false;
+    return q?p.name.toLowerCase().includes(q)||(!other&&p.hn.toLowerCase().includes(q))||(h!==S.hcode&&(f.hnr||'').toLowerCase().includes(q)):p.status!=='active'})}
+/* คนเดียวที่ตรงพอดี: HN ต้องตรงทั้งเลข ชื่อใช้เมื่อเหลือคนเดียว */
+function referFind(v){const L=referHits(v);if(!v.hnr)return -1;if(v.hnr[0]==='/')return L.length===1?L[0].i:-1;
+  if(!hasNum(v.hnr))return L.length===1?L[0].i:-1;
+  const other=v.hreg.length===5&&v.hreg!==S.hcode,E=L.filter(p=>other?((S.pts[p.hn]||{}).ref||{}).hnr===v.hnr:p.hn===v.hnr);return E.length===1?E[0].i:-1}
+function referUI(draw){
+  const out=$('#aOut'),val=referVal;let run=0,tm=0;
   const card=(p,sub,foot)=>{out.innerHTML=`<div class="rfc"><div class="cardok"><div class="tick">✓</div><div style="flex:1;min-width:0">${sub?`<div class="muted">${sub}</div>`:''}
     <div class="rfn">${esc(p.name)}</div>${p.right?`<div class="mt2">สิทธิ์ ${rtTag(p.right)} ${RTN[p.right]}</div>`:''}</div></div>${foot}</div>`};
   const local=i=>{const p=pt(i),on=p.status==='active';
@@ -823,20 +832,24 @@ function referUI(){
     $('#aHN').onkeydown=e=>{if(e.key==='Enter')$('#aIn').click()};$('#aHN').focus()};
   /* ask=false: หาเองตอนพิมพ์ ขึ้นการ์ดเมื่อเจอในเครื่อง · ask=true: กดค้นหา หรือ Enter แจ้งผลเสมอ */
   const go=async ask=>{const n=++run,v=val();
-    const e=!v.hreg?['aH','กรอกรหัสโรงพยาบาลที่ส่งมา']:!/^[0-9A-Z]{5}$/.test(v.hreg)?['aH','รหัสโรงพยาบาลต้องมี 5 หลัก']:!v.hnr?['aN','กรอก HN ที่โรงพยาบาลเดิม']:null;
+    const own=!v.hreg||v.hreg===S.hcode,num=hasNum(v.hnr);
+    const e=v.hreg&&!/^[0-9A-Z]{5}$/.test(v.hreg)?['aH','รหัสโรงพยาบาลต้องมี 5 หลัก']:!v.hnr?['aN','กรอกชื่อหรือ HN']:null;
     if(e){out.innerHTML=ask?`<div class="bad mt2">${e[1]}</div>`:'';if(ask)$('#'+e[0]).focus();return}
     const i=referFind(v);if(i>=0)return local(i);out.innerHTML='';if(!ask)return;
+    if(!(num&&!own)&&referHits(v).length)return;
+    if(!v.hreg||(!own&&!num)){out.innerHTML=`<div class="warn mt2">${!v.hreg?'ไม่พบในหน่วยนี้ ถ้ามาจากโรงพยาบาลอื่น กรอกรหัส รพ. ด้วย':'ไม่พบชื่อนี้ในหน่วยเรา คนที่มาจากโรงพยาบาลอื่นครั้งแรก ต้องค้นหาด้วย HN ที่ รพ. เดิม'}</div>`;$(!v.hreg?'#aH':'#aN').focus();return}
     const self=v.hreg===S.hcode,cid=v.hnr[0]==='/'?v.hnr.replace(/\D/g,''):'';let q=null,bad=false;
     if(!self&&typeof window.HD_REFER==='function'){out.innerHTML='<div class="cardw"><div class="spin"></div>กำลังค้นหา…</div>';
       try{q=await window.HD_REFER(v)}catch(x){bad=true}if(n!==run||!out.isConnected)return;if(q&&q.name)return remote(v,q)}
-    out.innerHTML=`<div class="warn mt2">${self?`ไม่พบ HN <b class="num">${esc(v.hnr)}</b> ในทะเบียนของหน่วยนี้`
+    out.innerHTML=`<div class="warn mt2">${self?`ไม่พบ <b>${esc(v.hnr)}</b> ในทะเบียนของหน่วยนี้`
       :typeof window.HD_REFER!=='function'?'ยังไม่ได้เชื่อมกับ สกส. จึงดึงชื่อคนไข้จากโรงพยาบาลเดิมมาไม่ได้ ถ้ามีหนังสือส่งต่ออยู่ กรอกข้อมูลเองได้'
       :bad?'ติดต่อ สกส. ไม่ได้ ลองค้นหาอีกครั้ง หรือกรอกข้อมูลเองจากหนังสือส่งต่อ':'ไม่พบคนไข้นี้ ตรวจรหัส รพ. และ HN อีกครั้ง หรือกรอกข้อมูลเองจากหนังสือส่งต่อ'}
       <div class="rff"><button class="btn" id="aMan" type="button">${self?'เพิ่มผู้ป่วยใหม่':'กรอกข้อมูลเอง'}</button></div></div>`;
-    $('#aMan').onclick=()=>self?newPatient(cid?'':v.hnr):newPatient('',{...v,cid})};
-  ['aH','aN'].forEach(id=>{const e=$('#'+id);e.oninput=()=>{run++;clearTimeout(tm);out.innerHTML='';if(id==='aH'&&e.value.trim().length===5)$('#aN').focus();tm=setTimeout(()=>{if(out.isConnected)go(false)},300)}});
+    $('#aMan').onclick=()=>self?newPatient(cid||!num?'':v.hnr):newPatient('',{...v,cid})};
+  ['aH','aN'].forEach(id=>{const e=$('#'+id);e.oninput=()=>{run++;clearTimeout(tm);out.innerHTML='';draw();if(id==='aH'&&e.value.trim().length===5)$('#aN').focus();tm=setTimeout(()=>{if(out.isConnected)go(false)},300)}});
   ['aH','aN','aA'].forEach(id=>{$('#'+id).onkeydown=e=>{if(e.key!=='Enter')return;e.preventDefault();clearTimeout(tm);if(id==='aH'&&!$('#aN').value.trim())$('#aN').focus();else go(true)}});
   $('#aGo').onclick=()=>{clearTimeout(tm);go(true)};
+  $('#rl').onclick=e=>{const b=e.target.closest('[data-pick]');if(!b)return;run++;clearTimeout(tm);local(+b.dataset.pick);out.scrollIntoView({block:'nearest'})};
 }
 async function referDone(hn,name,right){
   await info('รับเข้าแล้ว',`HN <b>${esc(hn)}</b> ${esc(name)} สิทธิ์ ${rtTag(right)} ${RTN[right]}<br>รับเข้าเตียงได้จากปุ่ม เลือกผู้ป่วย ในหน้าบันทึก HD`);regTab='reg';renderReg()}
