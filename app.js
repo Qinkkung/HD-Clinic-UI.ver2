@@ -29,6 +29,15 @@ const rcOf=r=>({C:'var(--rC)',S:'var(--rS)',U:'var(--rU)',X:'var(--rX)'})[r];
 /* อัตราเบิกที่ผู้ใช้ให้มา: ค่าฟอกต่อครั้ง และค่ายาต่อการฉีด 1 ครั้ง (X ยังไม่ตั้ง) */
 const FEE={C:{fee:2000,drug:380},S:{fee:1500,drug:560},U:{fee:0,drug:180},X:{fee:null,drug:null}};
 const DRUGS=['Hemax 4000 ui'];
+/* สต็อกแยกเป็น 3 ส่วน: item.grp */
+const GRP={free:'ยาฟรี',hosp:'ยาโรงพยาบาล',sup:'วัสดุและอุปกรณ์'};
+/* ยาที่เลือกได้ในปุ่ม บวกยา = รายการสต็อกที่ตั้งเป็นยา EPO (kind esa) เก็บใน rec.drugs = {d:ชื่อ, it:รหัสรายการ, q} ตัดสต็อกจากรายการที่เลือก */
+const epo=()=>S.stock.items.filter(i=>i.kind==='esa'&&!i.off);
+const drugIt=d=>d.it||S.stock.items.find(i=>i.kind==='esa'&&i.nm===d.d)?.id||'esa';
+const drug0=()=>{const L=epo(),i=L.find(x=>qOf(x)>0)||L[0];return i?{d:i.nm,it:i.id}:{d:DRUGS[0]}};
+const drugOpts=d=>{const id=drugIt(d),L=epo(),c=S.stock.items.find(i=>i.id===id);if(c&&!L.includes(c))L.unshift(c);
+  return L.length?L.map(i=>`<option value="${i.id}" ${i.id===id?'selected':''}>${esc(i.nm)}${L.length>1?' ('+GRP[i.grp]+')':''}</option>`).join(''):`<option value="">${esc(d.d)}</option>`};
+const drugPick=s=>{const i=S.stock.items.find(x=>x.id===s.value);return i?{d:i.nm,it:i.id}:{d:s.selectedOptions[0]?.textContent||DRUGS[0]}};
 
 /* รายชื่อบุคลากรตั้งต้น (ชื่อกลางๆ แต่ละหน่วยเพิ่มชื่อจริงเองจาก dropdown) */
 const STAFF0=['พยาบาล A','พยาบาล B','พยาบาล C','ผู้ช่วยพยาบาล A','ผู้ช่วยพยาบาล B','เจ้าหน้าที่ระบบน้ำ A'];
@@ -66,7 +75,8 @@ function seed(){
 }
 /* ใช้ต่อการฟอก 1 ครั้ง: ชุดสายส่งเลือด เข็มฟอก ตัดทุกครั้ง, ตัวกรองตัดเมื่อ new dialyzer = Y ตามที่เลือก, น้ำยาให้แต่ละหน่วยตั้งเอง */
 const USE0={bl:1,nd:1};
-const fixStock=v=>{(v.stock?.items||[]).forEach(i=>{if(i.use===undefined)i.use=USE0[i.id]??0;if(!i.kind)i.kind=i.id==='esa'?'esa':/^dz/.test(i.id)?'dz':''})};
+const fixStock=v=>{(v.stock?.items||[]).forEach(i=>{if(i.use===undefined)i.use=USE0[i.id]??0;if(i.kind===undefined)i.kind=i.id==='esa'?'esa':/^dz/.test(i.id)?'dz':'';
+  if(!i.grp)i.grp=i.kind==='esa'?'hosp':'sup';if(!i.imgs)i.imgs=[]})};
 function load(){let old=null;try{old=JSON.parse(localStorage.getItem(KEY))}catch(e){}
   if(old&&old.v===2){fixStock(old);old.water=old.water||{};old.card=old.card||{};old.staff=old.staff||STAFF0.slice();if(old.base===undefined)old.base=true;return old}
   /* ข้อมูลรุ่นก่อน (v1) มีรายการฟอกตั้งต้น: เริ่มใหม่ว่าง เก็บไว้แค่ HCode และรายชื่อบุคลากร */
@@ -192,6 +202,47 @@ function enterNext(root){root.addEventListener('keydown',e=>{
   const i=f.indexOf(e.target);if(f[i+1])f[i+1].focus();else e.target.blur();
 })}
 
+/* ---------- รูป (รายการสต็อก · ผู้ป่วย) ----------
+   ไฟล์รูปอยู่ใน IndexedDB "hd2img" ของเบราว์เซอร์ (localStorage เล็กเกินไป) ใน S เก็บแค่รหัสรูป: item.imgs=[รหัส] รูปแรก = รูปหลัก, S.pts[hn].img=รหัส
+   ย่อก่อนเก็บ: f = รูปใหญ่ ไม่เกิน 1000px, t = รูปเล็ก 160px */
+const IMG_MAX=6,imgMem={};
+let imgDb=null;
+const imgOpen=()=>imgDb||(imgDb=new Promise((ok,no)=>{const r=indexedDB.open('hd2img',1);r.onupgradeneeded=()=>r.result.createObjectStore('img');r.onsuccess=()=>ok(r.result);r.onerror=()=>{imgDb=null;no(r.error)}}));
+const imgTx=async(mode,fn)=>{const db=await imgOpen();return new Promise((ok,no)=>{const t=db.transaction('img',mode),q=fn(t.objectStore('img'));t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>no(t.error)})};
+const imgGet=async id=>imgMem[id]||(imgMem[id]=await imgTx('readonly',o=>o.get(id)).catch(()=>null)||undefined);
+const imgPut=async(id,v)=>{await imgTx('readwrite',o=>o.put(v,id));imgMem[id]=v};
+const imgDel=async id=>{delete imgMem[id];await imgTx('readwrite',o=>o.delete(id)).catch(()=>{})};
+const imgRefs=d=>[...(d.stock?.items||[]).flatMap(i=>i.imgs||[]),...Object.values(d.pts||{}).map(p=>p.img).filter(Boolean)];
+/* ลบรูปที่ไม่มีหน่วยไหนในเครื่องนี้ใช้แล้ว (หลังกู้คืนข้อมูลทับของเดิม) */
+async function imgClean(){const all=Object.keys(localStorage).filter(k=>/^hd2(:|$)/.test(k)).map(k=>localStorage.getItem(k)).join();
+  const ks=await imgTx('readonly',o=>o.getAllKeys()).catch(()=>[]);for(const k of ks)if(!all.includes(k))await imgDel(k)}
+function imgRead(file){return new Promise(res=>{const u=URL.createObjectURL(file),im=new Image();
+  im.onerror=()=>{URL.revokeObjectURL(u);res(null)};
+  im.onload=()=>{const w=im.naturalWidth,h=im.naturalHeight;if(!w||!h){res(null);return}
+    const cv=(W,H,sx,sy,sw,sh)=>{const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(im,sx,sy,sw,sh,0,0,W,H);return c.toDataURL('image/jpeg',.82)};
+    const k=Math.min(1,1000/Math.max(w,h)),q=Math.min(w,h);
+    try{res({f:cv(Math.round(w*k),Math.round(h*k),0,0,w,h),t:cv(160,160,(w-q)/2,(h-q)/2,q,q)})}catch(e){res(null)}URL.revokeObjectURL(u)};
+  im.src=u})}
+/* ใส่รูปให้ทุก <img data-img="รหัส"> ใน root (data-full = รูปใหญ่) */
+const imgFill=root=>$$('img[data-img]',root).forEach(async n=>{const v=await imgGet(n.dataset.img);if(v)n.src=n.dataset.full!=null?v.f:v.t;else n.classList.add('noimg')});
+/* กล่องจัดการรูปในหน้าต่าง: รูปแรก = รูปหลัก เก็บจริงตอนเรียก save() เท่านั้น กดยกเลิกจึงไม่มีอะไรเปลี่ยน */
+function imgBox(el,ids,max){
+  const L=(ids||[]).map(id=>({id})),old=L.map(x=>x.id);let busy=false;
+  const draw=(msg='')=>{el.innerHTML=`<div class="imgs ${max>1?'':'one'}">${L.map((x,i)=>`<div class="imt"><img ${x.v?`src="${max>1?x.v.t:x.v.f}"`:`data-img="${x.id}" ${max>1?'':'data-full'}`} alt="รูปที่ ${i+1}">${max>1?(i?`<button type="button" class="lnk" data-im="${i}">ตั้งเป็นรูปหลัก</button>`:'<b>รูปหลัก</b>'):''}<button type="button" class="lnk del" data-ix="${i}" aria-label="เอารูปที่ ${i+1} ออก">เอาออก</button></div>`).join('')}
+      ${L.length<max?`<label class="ima"><input type="file" accept="image/*" ${max>1?'multiple':''}><span aria-hidden="true">+</span>${max>1?'เพิ่มรูป':'ใส่รูป'}</label>`:''}</div>
+      ${max>1?`<div class="muted">${L.length} จาก ${max} รูป</div>`:''}${msg?`<div class="bad mt2">${msg}</div>`:''}`;
+    imgFill(el);
+    $$('[data-im]',el).forEach(b=>b.onclick=()=>{L.unshift(...L.splice(+b.dataset.im,1));draw()});
+    $$('[data-ix]',el).forEach(b=>b.onclick=()=>{L.splice(+b.dataset.ix,1);draw()});
+    const f=$('input[type=file]',el);if(f)f.onchange=async()=>{if(busy)return;busy=true;const fs=[...f.files];let bad=0;const over=Math.max(0,fs.length-(max-L.length));
+      for(const x of fs.slice(0,max-L.length)){const v=await imgRead(x);if(v)L.push({id:'im'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),v});else bad++}
+      busy=false;draw([bad&&`เปิดไม่ได้ ${bad} รูป ใช้ไฟล์ JPG หรือ PNG`,over&&`ใส่ได้ไม่เกิน ${max} รูป ไม่ได้เพิ่มอีก ${over} รูป`].filter(Boolean).join(' · '))}};
+  draw();
+  /* เก็บรูปใหม่ก่อน แล้วคืนรหัส ผู้เรียกบันทึก S แล้วจึงเรียก done() เพื่อลบรูปที่เอาออก */
+  return {save:async()=>{for(const x of L)if(x.v)await imgPut(x.id,x.v);return L.map(x=>x.id)},done:()=>old.filter(id=>!L.some(x=>x.id===id)).forEach(imgDel)}}
+const imgFail=()=>info('บันทึกรูปไม่ได้','พื้นที่เก็บข้อมูลของเบราว์เซอร์ไม่พอ หรือเปิดแบบไม่ระบุตัวตนอยู่ ข้อมูลเดิมยังอยู่ครบ');
+const noPic='<span class="nopic" aria-hidden="true"></span>';
+
 /* ---------- หัวหน้าจอ ---------- */
 function tick(){const d=new Date();$('#dNow').textContent=th(iso(d));$('#tNow').textContent=pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())}
 setInterval(tick,1000);tick();
@@ -218,6 +269,15 @@ document.addEventListener('change',e=>{if(e.target.name==='nd'){const z=$('#dzIt
 /* dropdown รายชื่อบุคลากร: เลือก "+ เพิ่มชื่อใหม่" แล้วพิมพ์ชื่อ เก็บไว้ใช้ครั้งต่อไป */
 const staffSel=(id,v)=>{v=v||localStorage.getItem('hd2By:'+S.hcode)||'';const L=S.staff.includes(v)||!v?S.staff:[...S.staff,v];
   return `<select class="in" id="${id}" data-staff><option value="">— เลือกชื่อ —</option>${L.map(n=>`<option ${n===v?'selected':''}>${esc(n)}</option>`).join('')}<option value="__new">+ เพิ่มชื่อใหม่…</option></select>`};
+/* แพทย์ / พยาบาลประจำตัวผู้ป่วย: แพทย์จาก config › แพทย์และยา, พยาบาลจากรายชื่อบุคลากร (ไม่ใส่ชื่อให้ล่วงหน้า) */
+const whoSel=(id,kind,v='')=>{const B=kind==='doc'?(S0().docs||[]).filter(d=>d.on!==false).map(d=>d.n):S.staff;const L=!v||B.includes(v)?B:[...B,v];
+  return `<select class="in" id="${id}" ${kind==='doc'?'data-docs':'data-staff'}><option value="">— ไม่ระบุ —</option>${L.map(n=>`<option ${n===v?'selected':''}>${esc(n)}</option>`).join('')}<option value="__new">+ เพิ่มชื่อใหม่…</option></select>`};
+document.addEventListener('change',async e=>{const dl=e.target.closest('select[data-docs]');if(!dl||dl.value!=='__new')return;
+  const n=await ask({title:'เพิ่มชื่อแพทย์',body:'<label class="f">ชื่อ - สกุล<input class="in" id="nS" autofocus></label>',
+    buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'เพิ่ม',cls:'pri',value:o=>$('#nS',o).value.trim(),check:o=>!!$('#nS',o).value.trim()}]});
+  if(!n){dl.value='';return}
+  const D0=S0().docs=S0().docs||[],h=D0.find(d=>d.n===n);if(!h)D0.push({n,lic:'',on:true});else h.on=true;save();
+  if(![...dl.options].some(o=>o.value===n)){const o=document.createElement('option');o.textContent=n;dl.insertBefore(o,dl.lastElementChild)}dl.value=n});
 document.addEventListener('change',async e=>{const sl=e.target.closest('select[data-staff]');if(!sl||sl.value!=='__new')return;
   const n=await ask({title:'เพิ่มชื่อบุคลากร',body:'<label class="f">ชื่อ - สกุล<input class="in" id="nS" autofocus></label>',
     buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'เพิ่ม',cls:'pri',value:o=>$('#nS',o).value.trim(),check:o=>!!$('#nS',o).value.trim()}]});
@@ -417,7 +477,7 @@ function readForm(ov){
   const o={tS:v('tS'),tE:v('tE'),wPre:num(v('wPre')),wPost:num(v('wPost')),sPre:v('sPre'),dPre:v('dPre'),sPost:v('sPost'),dPost:v('dPost'),
     mem:r('mem'),dzt:r('dzt'),bfr:v('bfr'),uf:v('uf'),nd:r('nd'),mode:v('mode').toUpperCase(),spec:v('spec'),va:r('va'),nurse:v('nurse'),doc:v('doc'),note:v('note'),
     claim:r('claim')==='1',send:r('send')||'Y',right:ov.dataset.right,acc:ov.dataset.acc||'O'};
-  o.drugs=$$('[data-dn]',ov).map((s,i)=>({d:s.value,q:$('[data-dq="'+i+'"]',ov).value}));
+  o.drugs=$$('[data-dn]',ov).map((s,i)=>({...drugPick(s),q:$('[data-dq="'+i+'"]',ov).value}));
   o.labs=$$('[data-ln]',ov).map((s,i)=>({n:s.value,amt:$('[data-la="'+i+'"]',ov).value})).filter(l=>l.n||l.amt);
   const hb=$('#hctBox .big',ov);
   if(hb){const hd=($('#hctBox b',ov).innerHTML.split('<br>')[1]||'');const [dd,mm,yy]=hd.split('/');o.hct=num(hb.textContent);o.hctD=yy?(yy-543)+'-'+mm+'-'+dd:TODAY}
@@ -456,7 +516,7 @@ function openForm({bed,recId}){
           <div class="grp bluf"><div class="gh">Ultrafiltration</div><div class="gb unit"><input class="in n num" id="uf" value="${esc(x.uf)}" inputmode="decimal" placeholder="0.0"><span>Kg.</span></div></div>
         </div>
         <div class="grp"><div class="gh">new dialyzer</div><div class="gb"><div class="rad"><label><input type="radio" name="nd" value="Y" ${x.nd==='Y'?'checked':''}>Y</label><label><input type="radio" name="nd" value="N" ${x.nd==='N'?'checked':''}>N</label></div>
-          <select class="in mt2 ${x.nd==='Y'?'':'hide'}" id="dzItem" aria-label="ตัวกรองที่ใช้ (ตัดสต็อก)"><option value="">— ตัวกรองที่ใช้ —</option>${S.stock.items.filter(i=>i.kind==='dz').map(i=>`<option value="${i.id}" ${(x.dzItem||'')===i.id?'selected':''}>${esc(i.nm)} (มี ${qOf(i)})</option>`).join('')}</select></div></div>
+          <select class="in mt2 ${x.nd==='Y'?'':'hide'}" id="dzItem" aria-label="ตัวกรองที่ใช้ (ตัดสต็อก)"><option value="">— ตัวกรองที่ใช้ —</option>${S.stock.items.filter(i=>i.kind==='dz'&&(!i.off||i.id===x.dzItem)).map(i=>`<option value="${i.id}" ${(x.dzItem||'')===i.id?'selected':''}>${esc(i.nm)} (มี ${qOf(i)})</option>`).join('')}</select></div></div>
         <div class="grp orf"><div class="gh">HD mode</div><div class="gb unit"><input class="in" id="mode" value="${esc(x.mode||'C')}" maxlength="1" style="width:52px;text-align:center;font-weight:700"><span id="modeT">${(x.mode||'C')==='C'?'Chronic':''}</span></div></div>
         <div class="grp" id="specG"><div class="gh">Spec Cond</div><div class="gb"><input class="in" id="spec" value="${esc(x.spec)}" maxlength="4" placeholder="รหัส" style="width:90px"></div></div>
       </div>
@@ -493,8 +553,8 @@ function openForm({bed,recId}){
           buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'บันทึก',cls:'pri',value:o=>({v:num($('#hv',o).value),d:$('#hd',o).value}),check:o=>{const n=num($('#hv',o).value);if(n==null||n<5||n>70){$('#hv',o).setCustomValidity('x');$('#hv',o).style.borderColor='var(--danger)';return false}return true}}]});
           if(v){hct=v;drawHct();keep()}}};
       drawHct();
-      const drawDrugs=()=>{$('#drugs',ov).innerHTML=x.drugs.map((d,i)=>`<div class="drow"><select class="in" data-dn="${i}">${DRUGS.map(n=>`<option ${n===d.d?'selected':''}>${n}</option>`).join('')}</select><input class="in n num" data-dq="${i}" value="${esc(d.q)}" inputmode="numeric" aria-label="โดส"><span class="num" style="text-align:right">${money((f.drug??0)*(num(d.q)||0))}</span><button type="button" class="btn sm redo" data-dx="${i}" aria-label="ลบยา">ลบ</button></div>`).join('')||'<span class="muted">ไม่ได้ฉีดยา</span>';
-        $$('[data-dn]',ov).forEach(s=>s.onchange=()=>{x.drugs[+s.dataset.dn].d=s.value});
+      const drawDrugs=()=>{$('#drugs',ov).innerHTML=x.drugs.map((d,i)=>`<div class="drow"><select class="in" data-dn="${i}" aria-label="ยา">${drugOpts(d)}</select><input class="in n num" data-dq="${i}" value="${esc(d.q)}" inputmode="numeric" aria-label="โดส"><span class="num" style="text-align:right">${money((f.drug??0)*(num(d.q)||0))}</span><button type="button" class="btn sm redo" data-dx="${i}" aria-label="ลบยา">ลบ</button></div>`).join('')||'<span class="muted">ไม่ได้ฉีดยา</span>';
+        $$('[data-dn]',ov).forEach(s=>s.onchange=()=>Object.assign(x.drugs[+s.dataset.dn],drugPick(s)));
         $$('[data-dq]',ov).forEach(s=>s.oninput=()=>{x.drugs[+s.dataset.dq].q=s.value;calc();s.nextElementSibling.textContent=money((f.drug??0)*(num(s.value)||0))});
         $$('[data-dx]',ov).forEach(b=>b.onclick=()=>{x.drugs.splice(+b.dataset.dx,1);drawDrugs();calc()});
         $('#esaWk',ov).innerHTML=wk>=2&&x.drugs.length?`<span style="color:var(--danger);font-weight:600">สัปดาห์นี้ฉีดแล้ว ${wk} ครั้ง (ให้ 2 ครั้ง/สัปดาห์)</span>`:`สัปดาห์นี้ฉีดแล้ว ${wk} ครั้ง`};
@@ -502,7 +562,7 @@ function openForm({bed,recId}){
         $$('[data-ln]',ov).forEach(s=>s.oninput=()=>{x.labs[+s.dataset.ln].n=s.value});
         $$('[data-la]',ov).forEach(s=>s.oninput=()=>{x.labs[+s.dataset.la].amt=s.value;calc()});
         $$('[data-lx]',ov).forEach(b=>b.onclick=()=>{x.labs.splice(+b.dataset.lx,1);drawLabs();calc()})};
-      $('#addDrug',ov).onclick=()=>{x.drugs.push({d:DRUGS[0],q:1});drawDrugs();calc()};
+      $('#addDrug',ov).onclick=()=>{x.drugs.push({...drug0(),q:1});drawDrugs();calc()};
       $('#addLab',ov).onclick=()=>{x.labs.push({n:'',amt:''});drawLabs();$('#labs .lrow:last-child input',ov).focus()};
       drawDrugs();drawLabs();
       const calc=()=>{x.claim=$('[name=claim]:checked',ov).value==='1';const c=claimOf(x);
@@ -587,12 +647,12 @@ function openRec(id){openForm({recId:id})}
 
 function stockUse(rec,why){
   const need={};const add=(id,q)=>{if(q>0)need[id]=(need[id]||0)+q};
-  add('esa',(rec.drugs||[]).reduce((a,d)=>a+(num(d.q)||0),0));
+  (rec.drugs||[]).forEach(d=>add(drugIt(d),num(d.q)||0));
   if(rec.nd==='Y'&&rec.dzItem)add(rec.dzItem,1);
-  S.stock.items.forEach(i=>{if(i.kind!=='esa'&&i.kind!=='dz')add(i.id,num(i.use)||0)});
+  S.stock.items.forEach(i=>{if(!i.off&&i.kind!=='esa'&&i.kind!=='dz')add(i.id,num(i.use)||0)});
   const lines=[];
   Object.entries(need).forEach(([id,q])=>{const it=S.stock.items.find(i=>i.id===id);if(!it)return;let left=q;
-    it.lots.sort((a,b)=>a.exp.localeCompare(b.exp)).forEach(l=>{const t=Math.min(l.q,left);l.q-=t;left-=t});lines.push({id,q:-q})});
+    it.lots.sort((a,b)=>a.exp.localeCompare(b.exp)).forEach(l=>{const t=Math.min(l.q,left);l.q-=t;left-=t});lines.push({id,q:-q,...(left>0?{short:left}:{})})}); /* short = ใช้จริงแต่ในระบบไม่มีของให้ตัด */
   if(lines.length)S.stock.log.unshift({at:new Date().toISOString(),type:why,lines,by:'HN '+pt(rec.pi).hn,from:DEV()});
 }
 
@@ -782,7 +842,7 @@ function renderReg(){
     :`<div class="row rsr"><label class="f search" style="flex:1">ค้นหาชื่อหรือ HN<input class="in" id="rq" autocomplete="off" placeholder="พิมพ์ชื่อหรือ HN"></label>
       <label class="f" style="width:170px">สิทธิ์<select class="in" id="rr"><option value="">ทุกสิทธิ์</option>${Object.keys(RTN).map(k=>`<option value="${k}">${k} ${RTN[k]}</option>`).join('')}</select></label>
       <button class="btn" id="newPt" type="button" style="align-self:flex-end">เพิ่มผู้ป่วยใหม่</button></div>`}
-    <div class="tw mt2"><table class="g"><thead><tr>${regTab==='ref'?'<th></th>':''}<th>hreg</th><th>hn</th><th>name</th><th>flag</th><th>T</th><th>last sess</th><th class="c">u</th><th class="c">sh</th><th class="n">BF</th><th class="c">PT</th><th class="n">payrate</th><th>Last Update</th><th>Auth Code</th></tr></thead><tbody id="rl" class="${PT_EDIT?'':'ro'}"></tbody></table></div>
+    <div class="tw mt2"><table class="g"><thead><tr>${regTab==='ref'?'<th></th>':''}<th>hreg</th><th>hn</th><th>name</th><th>แพทย์</th><th>พยาบาล</th><th>flag</th><th>T</th><th>last sess</th><th class="c">u</th><th class="c">sh</th><th class="n">BF</th><th class="c">PT</th><th class="n">payrate</th><th>Last Update</th><th>Auth Code</th></tr></thead><tbody id="rl" class="${PT_EDIT?'':'ro'}"></tbody></table></div>
     <p class="muted mt2">${regTab==='reg'?'คนไข้ทั้งหมดของหน่วย รวมคนที่เคยฟอกแล้วย้ายไป'+(PT_EDIT?' · คลิกชื่อเพื่อดูหรือแก้ข้อมูล':''):'ตารางนี้คือคนไข้ที่จำหน่ายหรือส่งต่อไปแล้ว กด เลือก เพื่อรับกลับเข้ามา'}</p></div>
   ${regTab==='ref'?'':`<div class="panel sksbox"><button class="btn pri" id="sks" type="button" style="width:100%">ตรวจ สกส.</button>
     <p class="muted" style="margin:8px 0 0">ปรับปรุงข้อมูลล่าสุด<br><b class="num">${th(S.sks)}</b></p>
@@ -794,9 +854,10 @@ function renderReg(){
   const draw=()=>{const q=inRef?'':$('#rq').value.trim().toLowerCase(),rr=inRef?'':$('#rr').value;
     const L=inRef?referHits(referVal()):D.P.map((_,i)=>pt(i)).filter(p=>(!q||p.hn.includes(q)||p.name.toLowerCase().includes(q))&&(!rr||p.right===rr));
     $('#rl').innerHTML=L.map(p=>{const l=lastSess(p.i);const r=S.recs.filter(x=>x.pi===p.i).sort((a,b)=>b.date.localeCompare(a.date))[0];const f=fee(p.right).fee;const o=S.pts[p.hn]||{};
-      return `<tr data-i="${p.i}" class="${p.status!=='active'?'out':''}">${inRef?`<td class="c">${p.status!=='active'?`<button class="btn sm" data-pick="${p.i}" type="button">เลือก</button>`:'ฟอกอยู่'}</td>`:''}<td>${esc(S.hcode||'-')}</td><td class="num">${p.hn}</td><td class="${green(p.right,p.hn)?'gov':''}">${esc(p.name)}</td><td class="c">${p.status!=='active'?'E':''}</td><td></td><td class="num">${l?th(l)+' '+(r?.tS||''):''}</td><td class="c num">${r?pad(r.u+1):''}</td><td class="c">${r?r.shift:''}</td><td class="n num">${r?.bfr||''}</td><td class="c">${rtTag(p.right)}</td><td class="n num">${f==null?'':f}</td><td class="num">${o.upd?th(o.upd):''}</td><td class="num">${esc(o.auth||'')}</td></tr>`}).join('')||`<tr><td colspan="${inRef?14:13}" class="empty"><div class="rnone">${inRef?($('#aH').value.trim()||$('#aN').value.trim()?'ไม่พบในหน่วยนี้':'ยังไม่มีคนไข้ที่จำหน่ายหรือส่งต่อ'):D.P.length?'ไม่พบชื่อที่ค้นหา':'หน่วยนี้ยังไม่มีผู้ป่วยในทะเบียน กด เพิ่มผู้ป่วยใหม่ เพื่อเริ่ม'}</div></td></tr>`;
+      return `<tr data-i="${p.i}" class="${p.status!=='active'?'out':''}">${inRef?`<td class="c">${p.status!=='active'?`<button class="btn sm" data-pick="${p.i}" type="button">เลือก</button>`:'ฟอกอยู่'}</td>`:''}<td>${esc(S.hcode||'-')}</td><td class="num">${p.hn}</td><td class="${green(p.right,p.hn)?'gov':''}"><div class="ptn"><button type="button" class="thb rd" data-who="${p.i}" aria-label="รูป แพทย์ และพยาบาลของ ${esc(p.name)}">${p.img?`<img data-img="${p.img}" alt="">`:noPic}</button>${esc(p.name)}</div></td>${[p.dr,p.nr].map(n=>`<td><button type="button" class="lnk who" data-who="${p.i}">${n?esc(n):'+ ใส่ชื่อ'}</button></td>`).join('')}<td class="c">${p.status!=='active'?'E':''}</td><td></td><td class="num">${l?th(l)+' '+(r?.tS||''):''}</td><td class="c num">${r?pad(r.u+1):''}</td><td class="c">${r?r.shift:''}</td><td class="n num">${r?.bfr||''}</td><td class="c">${rtTag(p.right)}</td><td class="n num">${f==null?'':f}</td><td class="num">${o.upd?th(o.upd):''}</td><td class="num">${esc(o.auth||'')}</td></tr>`}).join('')||`<tr><td colspan="${inRef?16:15}" class="empty"><div class="rnone">${inRef?($('#aH').value.trim()||$('#aN').value.trim()?'ไม่พบในหน่วยนี้':'ยังไม่มีคนไข้ที่จำหน่ายหรือส่งต่อ'):D.P.length?'ไม่พบชื่อที่ค้นหา':'หน่วยนี้ยังไม่มีผู้ป่วยในทะเบียน กด เพิ่มผู้ป่วยใหม่ เพื่อเริ่ม'}</div></td></tr>`;
+    imgFill($('#rl'));
     if(PT_EDIT)$$('#rl tr[data-i]').forEach(tr=>tr.onclick=()=>ptForm(+tr.dataset.i))};
-  if(inRef)referUI(draw);else{$('#rq').oninput=draw;$('#rr').onchange=draw}draw();
+  if(inRef)referUI(draw);else{$('#rl').onclick=e=>{const w=e.target.closest('[data-who]');if(w)ptWho(+w.dataset.who,draw)};$('#rq').oninput=draw;$('#rr').onchange=draw}draw();
   if($('#sks'))$('#sks').onclick=async()=>{if(await confirmBox('ตรวจ สกส.','ส่งรายชื่อคนไข้ที่รับใหม่และปรับปรุงข้อมูลสิทธิ์ล่าสุดจาก สกส.','ปรับปรุงข้อมูล')){S.sks=TODAY;save();renderReg()}};
   if($('#newPt'))$('#newPt').onclick=()=>newPatient();
 }
@@ -849,14 +910,23 @@ function referUI(draw){
   ['aH','aN'].forEach(id=>{const e=$('#'+id);e.oninput=()=>{run++;clearTimeout(tm);out.innerHTML='';draw();if(id==='aH'&&e.value.trim().length===5)$('#aN').focus();tm=setTimeout(()=>{if(out.isConnected)go(false)},300)}});
   ['aH','aN','aA'].forEach(id=>{$('#'+id).onkeydown=e=>{if(e.key!=='Enter')return;e.preventDefault();clearTimeout(tm);if(id==='aH'&&!$('#aN').value.trim())$('#aN').focus();else go(true)}});
   $('#aGo').onclick=()=>{clearTimeout(tm);go(true)};
-  $('#rl').onclick=e=>{const b=e.target.closest('[data-pick]');if(!b)return;run++;clearTimeout(tm);local(+b.dataset.pick);out.scrollIntoView({block:'nearest'})};
+  $('#rl').onclick=e=>{const w=e.target.closest('[data-who]');if(w)return ptWho(+w.dataset.who,draw);const b=e.target.closest('[data-pick]');if(!b)return;run++;clearTimeout(tm);local(+b.dataset.pick);out.scrollIntoView({block:'nearest'})};
 }
 async function referDone(hn,name,right){
   await info('รับเข้าแล้ว',`HN <b>${esc(hn)}</b> ${esc(name)} สิทธิ์ ${rtTag(right)} ${RTN[right]}<br>รับเข้าเตียงได้จากปุ่ม เลือกผู้ป่วย ในหน้าบันทึก HD`);regTab='reg';renderReg()}
 /* เพิ่มคนเข้าทะเบียน (ต่อท้าย ลำดับเดิมไม่ขยับ) ref = ข้อมูลส่งต่อ */
+/* รูปผู้ป่วย แพทย์ และพยาบาลประจำตัว (S.pts[hn].img / .dr / .nr) แก้ได้จากตารางทะเบียน ช่องอื่นยังดูอย่างเดียว */
+async function ptWho(i,redraw){const p=pt(i);let box;
+  const v=await ask({title:'รูป แพทย์ และพยาบาล',body:`<div class="rfn">${esc(p.name)}</div><div class="muted">HN <b class="num">${esc(p.hn)}</b> · ${rtTag(p.right)} ${RTN[p.right]}</div>
+    <div id="wI" class="mt"></div>
+    <div class="row mt two2"><label class="f">แพทย์${whoSel('wDr','doc',p.dr)}</label><label class="f">พยาบาล${whoSel('wNr','nur',p.nr)}</label></div>`,
+    onOpen:o=>{enterNext(o);box=imgBox($('#wI',o),p.img?[p.img]:[],1)},
+    buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'บันทึก',cls:'pri',value:o=>({dr:$('#wDr',o).value,nr:$('#wNr',o).value})}]});
+  if(!v)return;let ids;try{ids=await box.save()}catch(e){return imgFail()}
+  const n={...(S.pts[p.hn]||{}),...v,img:ids[0]||''};['dr','nr','img'].forEach(k=>{if(!n[k])delete n[k]});S.pts[p.hn]=n;save();box.done();redraw()}
 function addPt(v,ref){
   const row=[v.hn,v.name,{C:'COCD',S:'SOCD',U:'UC',X:'CASH'}[v.right],'active'];S.newP=S.newP||[];S.newP.push(row);D.P.push(row);
-  S.pts[v.hn]={...(S.pts[v.hn]||{}),name:v.name,right:v.right,cid:v.cid,dob:v.dob,sex:v.sex,status:'active',addAt:TODAY,...(ref?{ref:{hreg:ref.hreg,hnr:ref.hnr,appr:ref.appr}}:{})};save()}
+  S.pts[v.hn]={...(S.pts[v.hn]||{}),name:v.name,right:v.right,cid:v.cid,dob:v.dob,sex:v.sex,status:'active',addAt:TODAY,...(v.dr?{dr:v.dr}:{}),...(v.nr?{nr:v.nr}:{}),...(v.img?{img:v.img}:{}),...(ref?{ref:{hreg:ref.hreg,hnr:ref.hnr,appr:ref.appr}}:{})};save()}
 /* ข้อมูลจากเครื่องอ่านบัตร → ค่าที่ใส่ในฟอร์มได้
    วันเกิดรับได้ทั้ง 1990-01-31, 25330131 และ 31/01/2533 (ปี พ.ศ. แปลงเป็น ค.ศ. ให้) เพศรับ ชาย/หญิง, 1/2, M/F */
 const cardData=v=>{const d=String(v.dob||'').trim();let y,m,a;const q=/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/.exec(d);
@@ -881,7 +951,7 @@ async function cardToForm(o){
   ($('#nH',o).value.trim()?$('#nR',o):$('#nH',o)).focus();
 }
 /* เพิ่มผู้ป่วยใหม่ที่ไม่อยู่ในระบบเบิก (โปรแกรมเดิม: เพิ่มผู้ป่วยนอกระบบ) */
-async function newPatient(hn0='',ref=null){
+async function newPatient(hn0='',ref=null){let box;
   const v=await ask({title:ref?'รับผู้ป่วยส่งต่อ':'เพิ่มผู้ป่วยใหม่',body:`<p class="muted" style="margin:0 0 8px">${ref?`ส่งมาจากโรงพยาบาล <b class="num">${esc(ref.hreg)}</b> · HNR <b class="num">${esc(ref.hnr)}</b>`:'ผู้ป่วยที่ยังไม่อยู่ในทะเบียน เช่น จ่ายเอง หรือสิทธิ์อื่นๆ'}</p>
     <button type="button" class="btn card" id="nRead"><span class="cic" aria-hidden="true"></span>อ่านบัตร</button>
     <div id="nCard" class="mt2" role="status"></div>
@@ -891,13 +961,16 @@ async function newPatient(hn0='',ref=null){
     <div class="row mt2 nrow"><label class="f">ว/ด/ป เกิด<input class="in" type="date" id="nB" max="${TODAY}"></label>
       <label class="f">เพศ<select class="in" id="nS"><option value=""></option><option>ชาย</option><option>หญิง</option></select></label>
       <label class="f">สิทธิ์ *<select class="in" id="nR">${ref?'<option value="">— เลือก —</option>':''}${Object.keys(RTN).map(k=>`<option value="${k}" ${!ref&&k==='X'?'selected':''}>${k} ${RTN[k]}</option>`).join('')}</select></label></div>
+    <div class="row mt2 two2"><label class="f">แพทย์${whoSel('nDr','doc')}</label><label class="f">พยาบาล${whoSel('nNr','nur')}</label></div>
+    <div class="f mt2"><span class="muted">รูปผู้ป่วย</span><div id="nI"></div></div>
     <div id="nErr" class="mt2"></div>`,
-    onOpen:o=>{enterNext(o);$('#nRead',o).onclick=()=>cardToForm(o)},
+    onOpen:o=>{box=imgBox($('#nI',o),[],1);enterNext(o);$('#nRead',o).onclick=()=>cardToForm(o)},
     buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'เพิ่มผู้ป่วย',cls:'pri',
       check:o=>{const h=$('#nH',o).value.trim(),n=$('#nN',o).value.trim();const e=!h?'กรอก HN':!n?'กรอกชื่อ - สกุล':D.P.some(p=>p[0]===h)?'HN นี้มีในทะเบียนแล้ว':!$('#nR',o).value?'เลือกสิทธิ์':byCid($('#nC',o).value)>=0?'เลขบัตรนี้มีในทะเบียนแล้ว HN '+esc(pt(byCid($('#nC',o).value)).hn):'';
         $('#nErr',o).innerHTML=e?`<div class="bad">${e}</div>`:'';return !e},
-      value:o=>({hn:$('#nH',o).value.trim(),name:$('#nN',o).value.trim(),cid:$('#nC',o).value.trim(),dob:$('#nB',o).value,sex:$('#nS',o).value,right:$('#nR',o).value})}]});
+      value:o=>({hn:$('#nH',o).value.trim(),name:$('#nN',o).value.trim(),cid:$('#nC',o).value.trim(),dob:$('#nB',o).value,sex:$('#nS',o).value,right:$('#nR',o).value,dr:$('#nDr',o).value,nr:$('#nNr',o).value})}]});
   if(!v)return;
+  try{v.img=(await box.save())[0]}catch(e){await imgFail()}
   addPt(v,ref);
   await info(ref?'รับผู้ป่วยส่งต่อแล้ว':'เพิ่มผู้ป่วยแล้ว',`HN <b>${esc(v.hn)}</b> ${esc(v.name)} สิทธิ์ ${rtTag(v.right)} ${RTN[v.right]}<br>รับเข้าเตียงได้จากปุ่ม เลือกผู้ป่วย ในหน้าบันทึก HD`);
   if(PT_EDIT)ptForm(D.P.length-1);else{regTab='reg';renderReg()}
@@ -1218,9 +1291,9 @@ function setDocs(q=''){
       <div class="row"><input class="in search" id="dQ" placeholder="ค้นหาชื่อแพทย์หรือเลข ว." value="${esc(q)}" aria-label="ค้นหาแพทย์"><button type="button" class="btn" id="dAdd">+ เพิ่มแพทย์</button></div>
       <div class="tw mt"><table class="g"><thead><tr><th>ชื่อ-สกุล</th><th>เลข ว.</th><th>สถานะ</th></tr></thead><tbody>${L.map(d=>`<tr data-d="${d.i}"><td style="white-space:normal">${esc(d.n)}</td><td class="num">${esc(d.lic||'-')}</td><td>${d.on===false?'<span class="sx0">✕ ไม่ใช้งาน</span>':'<span class="sxok">✓ ใช้งาน</span>'}</td></tr>`).join('')||`<tr><td colspan="3" class="empty">${q?'ไม่พบชื่อที่ค้นหา':'ยังไม่มีรายชื่อ'}</td></tr>`}</tbody></table></div>
       <p class="muted mt2">กดที่ชื่อเพื่อแก้ไข · ชื่อที่ใช้งานจะขึ้นให้เลือกในช่องแพทย์ของฟอร์มการฟอก</p></div>
-    <div class="scard"><h3>ยา EPO</h3><div class="tw"><table class="g"><thead><tr><th>ชื่อยา</th><th class="n">คงเหลือ</th></tr></thead><tbody>${S.stock.items.filter(i=>i.kind==='esa').map(i=>`<tr data-goto><td>${esc(i.nm)}</td><td class="n num">${qOf(i)} ${esc(i.unit)}</td></tr>`).join('')}</tbody></table></div><button type="button" class="btn mt" id="toStk">ไปที่สต็อก</button></div></div>`;
+    <div class="scard"><h3>ยา EPO</h3><div class="tw"><table class="g"><thead><tr><th>ชื่อยา</th><th class="n">คงเหลือ</th></tr></thead><tbody>${epo().map(i=>`<tr data-goto><td>${esc(i.nm)} <span class="muted">${GRP[i.grp]}</span></td><td class="n num">${qOf(i)} ${esc(i.unit)}</td></tr>`).join('')}</tbody></table></div><button type="button" class="btn mt" id="toStk">ไปที่สต็อก</button></div></div>`;
   $('#dQ').oninput=e=>{const v=e.target.value;setDocs(v.trim()===q?q:v);const n=$('#dQ');n.focus();n.setSelectionRange(n.value.length,n.value.length)};
-  $('#toStk').onclick=()=>go('stock');$('[data-goto]')&&($('[data-goto]').onclick=()=>go('stock'));
+  $('#toStk').onclick=()=>go('stock');$$('[data-goto]').forEach(r=>r.onclick=()=>go('stock'));
   const edit=async i=>{const d=i==null?{n:'',lic:''}:S0().docs[i];
     const v=await ask({title:i==null?'เพิ่มแพทย์':'แก้ไขแพทย์',body:`<label class="f">ชื่อ-สกุล *<input class="in" id="eN" value="${esc(d.n)}" autofocus></label><label class="f mt2">เลข ว.<input class="in num" id="eL" value="${esc(d.lic||'')}" inputmode="numeric"></label><label class="chk mt"><input type="checkbox" id="eO" ${d.on===false?'':'checked'}>ใช้งานอยู่</label><div id="eE" class="mt2"></div>`,
       onOpen:o=>enterNext(o),
@@ -1291,15 +1364,18 @@ async function restoreAll(o){
   const n={...d,hcode:h,base:false,reg:1,newP:P,cur:null,shared:c&&c.v===2?!!c.shared:!!d.shared};
   try{localStorage.setItem(k,JSON.stringify(n))}catch(x){await info('กู้คืนไม่ได้','พื้นที่เก็บข้อมูลของเบราว์เซอร์ไม่พอ ข้อมูลเดิมยังอยู่ครบ');return}
   localStorage.removeItem('hd2Dr:'+h);
+  let lost=0;const im=v=>v&&/^data:image\/jpeg;base64,/.test(v.f)&&/^data:image\/jpeg;base64,/.test(v.t);
+  for(const id of imgRefs(d)){const v=(o.imgs||{})[id];if(!im(v)){lost++;continue}try{await imgPut(id,{f:v.f,t:v.t})}catch(x){lost++}}
   if(h)localStorage.setItem('hd2Unit',h);
-  KEY=k;S=load();if(h)ownBy(h);addNewP();S.hcodeName=S0().name||'';applyFee();save();head();renderSet();saved('กู้คืนแล้ว')}
+  KEY=k;S=load();if(h)ownBy(h);addNewP();S.hcodeName=S0().name||'';applyFee();save();head();renderSet();imgClean();saved('กู้คืนแล้ว'+(lost?` แต่ใส่รูปไม่ได้ ${lost} รูป`:''))}
 /* ไฟล์สำรอง: ข้อมูลทั้งหมดของหน่วยที่เปิดอยู่ (S ทั้งชุด + ทะเบียน P ตามลำดับเดิม เพราะรายการฟอกอ้างผู้ป่วยด้วยลำดับ) */
-const bkCount=(d,P)=>`ผู้ป่วย ${P.length} คน · รายการฟอก ${d.recs.length} · ระบบน้ำ ${Object.keys(d.water||{}).length} วัน · สต็อก ${(d.stock?.items||[]).length} รายการ`;
+const bkCount=(d,P)=>`รูป ${imgRefs(d).length} รูป · ผู้ป่วย ${P.length} คน · รายการฟอก ${d.recs.length} · ระบบน้ำ ${Object.keys(d.water||{}).length} วัน · สต็อก ${(d.stock?.items||[]).length} รายการ`;
 function setBackup(){
   const f=S.shared&&window.HD2_WATERDB?'<p class="muted">ผลตรวจน้ำของเครื่องนี้อยู่ในฐานข้อมูลกลาง กู้คืนแล้วจะแสดงตามฐานข้อมูลกลาง</p>':'';
-  $('#setB').innerHTML=`<div class="stwo"><div class="scard"><h3>สำรองข้อมูลทั้งหมด</h3><p>ไฟล์เดียวมีครบ: ทะเบียนผู้ป่วย รายการฟอก สต็อก ระบบน้ำ และการตั้งค่าของหน่วยนี้</p><p class="muted">${bkCount(S,D.P)}</p>${f}<div class="warn">⚠ ไฟล์มีข้อมูลผู้ป่วย เก็บในที่ปลอดภัยนอกเครื่องนี้ และไม่ส่งต่อให้คนนอกหน่วย</div><button type="button" class="btn pri mt" id="bD">ดาวน์โหลดไฟล์สำรอง</button></div>
+  $('#setB').innerHTML=`<div class="stwo"><div class="scard"><h3>สำรองข้อมูลทั้งหมด</h3><p>ไฟล์เดียวมีครบ: ทะเบียนผู้ป่วย รายการฟอก สต็อก ระบบน้ำ รูป และการตั้งค่าของหน่วยนี้</p><p class="muted">${bkCount(S,D.P)}</p>${f}<div class="warn">⚠ ไฟล์มีข้อมูลผู้ป่วย เก็บในที่ปลอดภัยนอกเครื่องนี้ และไม่ส่งต่อให้คนนอกหน่วย</div><button type="button" class="btn pri mt" id="bD">ดาวน์โหลดไฟล์สำรอง</button></div>
     <div class="scard"><h3>กู้คืนจากไฟล์</h3><p>เลือกไฟล์ที่ดาวน์โหลดจากหน้านี้ ระบบจะถามยืนยันก่อนใส่แทนข้อมูลปัจจุบัน</p><input type="file" id="bF" accept=".json,application/json" hidden><button type="button" class="btn" id="bP">เลือกไฟล์</button></div></div><div id="setMsg" class="mt2" role="status"></div>`;
-  $('#bD').onclick=()=>{const b=new Blob([JSON.stringify({type:'hd2-all',at:new Date().toISOString(),hcode:S.hcode||'',hcodeName:S.hcodeName||'',P:D.P,data:S})],{type:'application/json'});
+  $('#bD').onclick=async()=>{const imgs={};for(const id of imgRefs(S)){const v=await imgGet(id);if(v)imgs[id]=v}
+    const b=new Blob([JSON.stringify({type:'hd2-all',at:new Date().toISOString(),hcode:S.hcode||'',hcodeName:S.hcodeName||'',P:D.P,data:S,imgs})],{type:'application/json'});
     const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='HD-backup-'+(S.hcode?S.hcode+'-':'')+TODAY+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);saved('ดาวน์โหลดแล้ว')};
   $('#bP').onclick=()=>$('#bF').click();
   $('#bF').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let o=null;try{o=JSON.parse(await f.text())}catch(x){}
@@ -1323,47 +1399,140 @@ const stkInfo=it=>{const L=it.lots.filter(l=>l.q>0);const good=L.filter(l=>l.exp
   const ex=!L.length?['na','–','ไม่มีของ']:!nx?['lo','⚠','ไม่ทราบวันหมดอายุ']:left<0?['no','✕','มีของหมดอายุ']:left<=EXPN?['lo','⚠',`ใกล้หมดอายุ เหลือ ${left} วัน`]:['ok','✓','ไม่ใกล้หมดอายุ'];
   return {ready,expired,unk,nx,st,ex}};
 const stkTag=([c,i,t])=>`<span class="sk ${c}"><span aria-hidden="true">${i}</span> ${t}</span>`;
+let stkTab='list',stgIt='',stgY='';
+/* รายการที่ใช้งานอยู่ เรียงตามส่วน (ลบแล้ว = off เก็บไว้ให้ประวัติเก่าอ่านชื่อได้) */
+const stkOn=()=>Object.keys(GRP).flatMap(g=>S.stock.items.filter(i=>i.grp===g&&!i.off));
+const stkOpts=(label,sel)=>Object.entries(GRP).map(([g,n])=>{const L=stkOn().filter(i=>i.grp===g);return L.length?`<optgroup label="${n}">${L.map(i=>`<option value="${i.id}" ${i.id===sel?'selected':''}>${label(i)}</option>`).join('')}</optgroup>`:''}).join('');
 function renderStock(){
+  $('#main').innerHTML=`<div class="tabs"><button type="button" data-k="list" class="${stkTab==='list'?'on':''}">รายการสต็อก</button><button type="button" data-k="graph" class="${stkTab==='graph'?'on':''}">กราฟรายเดือน</button></div><div class="sheet" id="kSheet"></div>`;
+  $$('[data-k]').forEach(b=>b.onclick=()=>{stkTab=b.dataset.k;renderStock()});
+  stkTab==='graph'?stockGraph():stockList()}
+function stockList(){
   const its=S.stock.items;
   const lastCount=S.stock.log.find(l=>l.type==='นับสต็อก');
-  $('#main').innerHTML=`<div class="stk">
-    ${lastCount?`<div class="ok">✓ นับล่าสุด ${fmtAt(lastCount.at)} โดย ${esc(lastCount.by)} จาก${lastCount.from} · ${lastCount.lines.length} รายการ</div>`:''}
-    <div class="actions"><button class="btn pri" id="sCount" type="button">นับสต็อก</button><button class="btn" id="sIn" type="button">รับของเข้า</button><button class="btn" id="sOut" type="button">เบิกออก</button></div>
-    <div><table class="stt"><thead><tr><th>รายการ</th><th>พร้อมใช้</th><th>จุดสั่งซื้อ</th><th>สถานะสต็อก</th><th>หมดอายุเร็วสุด</th><th>สถานะอายุสินค้า</th></tr></thead><tbody>
-    ${its.map(i=>{const k=stkInfo(i);
-      const cut=i.kind==='esa'?'ตัดตามที่บวกยาในฟอร์มการฟอก':i.kind==='dz'?'ตัดเมื่อ new dialyzer = Y':num(i.use)?`ตัดต่อการฟอก ${i.use} ${i.unit}`:'ไม่ตัดอัตโนมัติ';
+  const row=i=>{const k=stkInfo(i);
+      const cut=i.kind==='esa'?'ตัดตามที่บวกยาในฟอร์มการฟอก':i.kind==='dz'?'ตัดเมื่อ new dialyzer = Y':num(i.use)?`ตัดต่อการฟอก ${i.use} ${esc(i.unit)}`:'ไม่ตัดอัตโนมัติ';
       const more=[k.expired&&`หมดอายุ ${k.expired}`,k.unk&&`ไม่ทราบวันหมดอายุ ${k.unk}`].filter(Boolean).join(' · ');
-      return `<tr data-it="${i.id}"><td><button type="button" class="stn">${esc(i.nm)}</button><small>${cut}</small></td>
+      return `<tr data-it="${i.id}"><td><div class="itn"><button type="button" class="thb" data-gal="${i.id}" aria-label="${i.imgs.length?`ดูรูป ${esc(i.nm)} ${i.imgs.length} รูป`:`เพิ่มรูป ${esc(i.nm)}`}">${i.imgs[0]?`<img data-img="${i.imgs[0]}" alt="">${i.imgs.length>1?`<i class="num">${i.imgs.length}</i>`:''}`:noPic}</button><div><button type="button" class="stn">${esc(i.nm)}</button><small>${cut}</small></div></div></td>
         <td data-l="พร้อมใช้"><div><b class="num">${k.ready}</b><small>${esc(i.unit)}${more?'<br>'+more:''}</small></div></td>
         <td data-l="จุดสั่งซื้อ"><span class="num">${i.min}</span></td><td data-l="สถานะสต็อก">${stkTag(k.st)}</td>
-        <td data-l="หมดอายุเร็วสุด"><div>${k.nx?`<span class="num">${th(k.nx.exp)}</span><small>${esc(k.nx.lot)}</small>`:'–'}</div></td><td data-l="สถานะอายุสินค้า">${stkTag(k.ex)}</td></tr>`}).join('')}</tbody></table>
-      <p class="muted mt2" style="margin-bottom:0">พร้อมใช้ = ยอดที่ยังไม่หมดอายุและทราบวันหมดอายุ · ใกล้หมดอายุ = เหลือไม่เกิน ${EXPN} วัน · กดชื่อสินค้าเพื่อดูล็อตและตั้งค่าจุดสั่งซื้อ</p></div>
+        <td data-l="หมดอายุเร็วสุด"><div>${k.nx?`<span class="num">${th(k.nx.exp)}</span><small>${esc(k.nx.lot)}</small>`:'–'}</div></td><td data-l="สถานะอายุสินค้า">${stkTag(k.ex)}</td></tr>`};
+  $('#kSheet').innerHTML=`<div class="stk">
+    ${lastCount?`<div class="ok">✓ นับล่าสุด ${fmtAt(lastCount.at)} โดย ${esc(lastCount.by)} จาก${lastCount.from} · ${lastCount.lines.length} รายการ</div>`:''}
+    <div class="actions a4"><button class="btn pri" id="sCount" type="button">นับสต็อก</button><button class="btn" id="sIn" type="button">รับของเข้า</button><button class="btn" id="sOut" type="button">เบิกออก</button><button class="btn" id="sAdd" type="button">+ เพิ่มรายการ</button></div>
+    ${Object.entries(GRP).map(([g,n])=>{const L=its.filter(i=>i.grp===g&&!i.off);
+      return `<section class="skg"><h3 class="grh">${n} <span class="muted">${L.length} รายการ</span></h3>${L.length?`<table class="stt fx"><colgroup><col style="width:30%"><col style="width:13%"><col style="width:10%"><col style="width:17%"><col style="width:14%"><col style="width:16%"></colgroup><thead><tr><th>รายการ</th><th>พร้อมใช้</th><th>จุดสั่งซื้อ</th><th>สถานะสต็อก</th><th>หมดอายุเร็วสุด</th><th>สถานะอายุสินค้า</th></tr></thead><tbody>${L.map(row).join('')}</tbody></table>`
+        :`<div class="gre"><span class="muted">ยังไม่มี${n}</span><button type="button" class="btn" data-add="${g}">+ เพิ่ม${n}</button></div>`}</section>`}).join('')}
+      <p class="muted" style="margin:0">พร้อมใช้ = ยอดที่ยังไม่หมดอายุและทราบวันหมดอายุ · ใกล้หมดอายุ = เหลือไม่เกิน ${EXPN} วัน · กดรูปเพื่อดูรูปทั้งหมด กดชื่อเพื่อดูล็อตและแก้ไขรายการ</p>
     <div><h3 style="font-size:16px;margin:6px 0">ความเคลื่อนไหวล่าสุด</h3>
       <div class="tw"><table class="g"><thead><tr><th>เวลา</th><th>ประเภท</th><th>รายการ</th><th>โดย</th><th>จากเครื่อง</th></tr></thead><tbody>
       ${S.stock.log.slice(0,30).map(l=>`<tr style="cursor:default"><td class="num">${fmtAt(l.at)}</td><td>${esc(l.type)}</td><td style="white-space:normal">${l.lines.map(x=>{const it=its.find(i=>i.id===x.id);return esc(it?.nm||x.id)+' '+(x.after!=null?x.before+' → '+x.after:(x.q>0?'+':'')+x.q)}).join(', ')}</td><td>${esc(l.by)}</td><td>${l.from}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">ยังไม่มีรายการ</td></tr>'}
       </tbody></table></div></div></div>`;
-  $('#sCount').onclick=countStock;$('#sIn').onclick=()=>moveStock(1);$('#sOut').onclick=()=>moveStock(-1);
-  $$('.stt [data-it]').forEach(el=>el.onclick=()=>editItem(el.dataset.it));
+  $('#sCount').onclick=countStock;$('#sIn').onclick=()=>moveStock(1);$('#sOut').onclick=()=>moveStock(-1);$('#sAdd').onclick=()=>editItem(null);
+  $$('[data-add]').forEach(b=>b.onclick=()=>editItem(null,b.dataset.add));
+  $$('.stt [data-it]').forEach(el=>el.onclick=e=>{const g=e.target.closest('[data-gal]');if(g&&S.stock.items.find(i=>i.id===g.dataset.gal)?.imgs.length)return itemPics(g.dataset.gal);editItem(el.dataset.it)});
+  imgFill($('#kSheet'));
 }
-async function editItem(id){const it=S.stock.items.find(i=>i.id===id);if(!it)return;const auto=it.kind==='esa'||it.kind==='dz';
+/* ดูรูปของรายการ: รูปใหญ่ + แถวรูปเล็ก */
+async function itemPics(id){const it=S.stock.items.find(i=>i.id===id);let n=0;
+  const v=await ask({title:it.nm,cls:'mid gal',body:'<div id="gB"></div>',
+    onOpen:o=>{const L=it.imgs,draw=()=>{$('#gB',o).innerHTML=`<div class="galm"><img data-img="${L[n]}" data-full alt="${esc(it.nm)} รูปที่ ${n+1}">${L.length>1?'<button type="button" class="btn gp" data-g="-1" aria-label="รูปก่อนหน้า">‹</button><button type="button" class="btn gn" data-g="1" aria-label="รูปถัดไป">›</button>':''}</div>
+        <div class="muted galc">รูปที่ ${n+1} จาก ${L.length}</div>${L.length>1?`<div class="galt">${L.map((x,i)=>`<button type="button" class="thb ${i===n?'on':''}" data-n="${i}" aria-label="ดูรูปที่ ${i+1}"><img data-img="${x}" alt=""></button>`).join('')}</div>`:''}`;
+        imgFill(o);$$('[data-g]',o).forEach(b=>b.onclick=()=>mv(+b.dataset.g));$$('[data-n]',o).forEach(b=>b.onclick=()=>{n=+b.dataset.n;draw();$('.ft .pri',o).focus()})};
+      const mv=d=>{n=(n+d+L.length)%L.length;draw();$('.ft .pri',o).focus()};
+      o.addEventListener('keydown',e=>{if(e.key==='ArrowRight')mv(1);else if(e.key==='ArrowLeft')mv(-1)});draw()},
+    buttons:[{label:'เพิ่มหรือแก้รูป',value:'edit'},{label:'ปิด',cls:'pri',value:null,cancel:true}]});
+  if(v==='edit')editItem(id)}
+/* เพิ่มรายการ (id = null) หรือดูล็อตและแก้ไขรายการเดิม
+   การตัดสต็อก: per = ทุกครั้งที่ฟอก (item.use), esa = เลือกในปุ่มบวกยา, dz = เลือกตอน new dialyzer = Y */
+async function editItem(id,g0){
+  const it=id==null?{nm:'',unit:'',min:0,use:0,kind:'',grp:g0||'free',imgs:[],lots:[]}:S.stock.items.find(i=>i.id===id);if(!it)return;let box;
   const lots=it.lots.filter(l=>l.q>0).sort((a,b)=>(a.exp||'9').localeCompare(b.exp||'9'));
-  const v=await ask({title:it.nm,body:`<table class="g" style="margin-bottom:12px"><thead><tr><th>ล็อต</th><th class="c">หมดอายุ</th><th class="n">คงเหลือ</th></tr></thead><tbody>${lots.map(l=>`<tr style="cursor:default"><td>${esc(l.lot||'ไม่ระบุ')}</td><td class="c num">${l.exp?th(l.exp)+(l.exp<TODAY?' <span class="sk no">✕ หมดอายุ</span>':''):'ไม่ทราบ'}</td><td class="n num">${l.q} ${esc(it.unit)}</td></tr>`).join('')||'<tr><td colspan="3" class="empty">ยังไม่มีของ</td></tr>'}</tbody></table>
-    <label class="f">จุดสั่งซื้อ (${esc(it.unit)})<input class="in num" id="eMin" inputmode="numeric" value="${it.min}" autofocus></label>
-    <label class="f mt2">ใช้ต่อการฟอก 1 ครั้ง (${esc(it.unit)})<input class="in num" id="eUse" inputmode="decimal" value="${auto?'':num(it.use)||0}" ${auto?'disabled':''}></label>
-    <p class="muted mt2" style="margin-bottom:0">${it.kind==='esa'?'ยาตัดตามจำนวนที่บวกยาในฟอร์มการฟอก':it.kind==='dz'?'ตัวกรองตัดเมื่อเลือก new dialyzer = Y และเลือกตัวกรองนี้':'ใส่ 0 ถ้าไม่ต้องการให้ตัดอัตโนมัติ ระบบตัดตอนบันทึกเวลาจำหน่าย'}</p>`,
-    onOpen:o=>enterNext(o),
-    buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'บันทึก',cls:'pri',value:o=>({min:num($('#eMin',o).value),use:num($('#eUse',o).value)})}]});
-  if(!v)return;if(v.min!=null)it.min=v.min;if(!auto)it.use=v.use||0;save();renderStock()}
+  const cut0=it.kind||(num(it.use)?'per':'');
+  const v=await ask({title:id==null?'เพิ่มรายการสต็อก':it.nm,cls:'itd',body:`${id==null?'':`<table class="g" style="margin-bottom:12px"><thead><tr><th>ล็อต</th><th class="c">หมดอายุ</th><th class="n">คงเหลือ</th></tr></thead><tbody>${lots.map(l=>`<tr style="cursor:default"><td>${esc(l.lot||'ไม่ระบุ')}</td><td class="c num">${l.exp?th(l.exp)+(l.exp<TODAY?' <span class="sk no">✕ หมดอายุ</span>':''):'ไม่ทราบ'}</td><td class="n num">${l.q} ${esc(it.unit)}</td></tr>`).join('')||'<tr><td colspan="3" class="empty">ยังไม่มีของ</td></tr>'}</tbody></table>`}
+    <div class="f"><span class="fl">รูป (รูปแรกเป็นรูปหลัก)</span><div id="eI"></div></div>
+    <label class="f mt2">ส่วน *<select class="in" id="eG">${Object.entries(GRP).map(([k,n])=>`<option value="${k}" ${k===it.grp?'selected':''}>${n}</option>`).join('')}</select></label>
+    <label class="f mt2">ชื่อรายการ *<input class="in" id="eN" value="${esc(it.nm)}" ${id==null?'autofocus':''}></label>
+    <div class="row mt2 two2"><label class="f">หน่วยนับ *<input class="in" id="eU" list="eUL" value="${esc(it.unit)}"><datalist id="eUL">${[...new Set(S.stock.items.map(i=>i.unit))].map(u=>`<option value="${esc(u)}">`).join('')}</datalist></label>
+      <label class="f">จุดสั่งซื้อ<input class="in num" id="eMin" inputmode="numeric" value="${it.min}"></label></div>
+    <label class="f mt2">ตัดสต็อกอัตโนมัติ<select class="in" id="eC"></select></label>
+    <label class="f mt2" id="eUw">ใช้ต่อการฟอก 1 ครั้ง<input class="in num" id="eUse" inputmode="decimal" value="${num(it.use)||''}"></label>
+    <div id="eE" class="mt2"></div>`,
+    onOpen:o=>{enterNext(o);box=imgBox($('#eI',o),it.imgs,IMG_MAX);
+      const C=$('#eC',o),G=$('#eG',o),show=()=>$('#eUw',o).classList.toggle('hide',C.value!=='per');
+      const opts=c=>{const drug=G.value!=='sup';const L=[['','ไม่ตัด เบิกออกเอง'],['per','ทุกครั้งที่ฟอก'],drug?['esa','ยา EPO: ตัดตามที่บวกยาในฟอร์มการฟอก']:['dz','ตัวกรอง: ตัดเมื่อ new dialyzer = Y']];
+        C.innerHTML=L.map(([k,t])=>`<option value="${k}" ${k===c?'selected':''}>${t}</option>`).join('');show()};
+      G.onchange=()=>opts(C.value);C.onchange=show;opts(cut0)},
+    buttons:[...(id==null?[]:[{label:'ลบรายการ',cls:'redo',value:'del'}]),{label:'ยกเลิก',value:null,cancel:true},{label:id==null?'เพิ่มรายการ':'บันทึก',cls:'pri',
+      check:o=>{const n=$('#eN',o).value.trim(),u=$('#eU',o).value.trim(),g=$('#eG',o).value,m=num($('#eMin',o).value),us=num($('#eUse',o).value);
+        const e=!n?['eN','กรอกชื่อรายการ']:S.stock.items.some(i=>i!==it&&!i.off&&i.grp===g&&i.nm.trim().toLowerCase()===n.toLowerCase())?['eN',`มีชื่อนี้ใน${GRP[g]}แล้ว`]:!u?['eU','กรอกหน่วยนับ']:m!=null&&m<0?['eMin','จุดสั่งซื้อต้องไม่ติดลบ']:$('#eC',o).value==='per'&&!(us>0)?['eUse','กรอกจำนวนที่ใช้ต่อการฟอก 1 ครั้ง']:null;
+        $('#eE',o).innerHTML=e?`<div class="bad">${e[1]}</div>`:'';if(e)$('#'+e[0],o).focus();return !e},
+      value:o=>{const c=$('#eC',o).value;return {nm:$('#eN',o).value.trim(),unit:$('#eU',o).value.trim(),grp:$('#eG',o).value,min:num($('#eMin',o).value)||0,kind:c==='per'?'':c,use:c==='per'?num($('#eUse',o).value):0}}}]});
+  if(!v)return;
+  if(v==='del'){const q=qOf(it);if(q>0)return info('ลบไม่ได้',`<b>${esc(it.nm)}</b> ยังมีของเหลือ ${q} ${esc(it.unit)}<br>เบิกออกให้หมดก่อน แล้วค่อยลบ`);
+    if(!await confirmBox('ลบรายการ',`ลบ <b>${esc(it.nm)}</b> ออกจากสต็อก?<br>ประวัติรับเข้าและเบิกออกที่ผ่านมายังอยู่`,'ลบรายการ',true))return;it.off=true;save();return renderStock()}
+  let ids;try{ids=await box.save()}catch(e){return imgFail()}
+  Object.assign(it,v,{imgs:ids});if(id==null){it.id='it'+Date.now().toString(36);S.stock.items.push(it)}
+  save();box.done();renderStock()}
+/* ----- กราฟรายเดือน: รับเข้า / ใช้ไป และยอดคงเหลือสิ้นเดือน จากประวัติ S.stock.log ----- */
+const MS=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const CIN='#2F6FC4',COUT='#D9772B';
+/* คืน 12 เดือน {in,hd,out,adj,left} left = null เมื่อยังไม่มีประวัติหรือเดือนยังไม่ถึง (คิดย้อนจากยอดปัจจุบัน) */
+function stockYear(it,y){
+  const mv={};S.stock.log.forEach(l=>{const m=iso(new Date(l.at)).slice(0,7);l.lines.forEach(x=>{if(x.id!==it.id)return;const r=mv[m]=mv[m]||{in:0,hd:0,out:0,adj:0,net:0};
+    if(x.after!=null){r.adj+=x.after-x.before;r.net+=x.after-x.before}else if(x.q>0){r.in+=x.q;r.net+=x.q}else{r[/^ตัดจากการฟอก/.test(l.type)?'hd':'out']-=x.q;r.net+=x.q+(x.short||0)}})});
+  const ks=Object.keys(mv).sort(),now=TODAY.slice(0,7),q=qOf(it);
+  return MS.map((_,i)=>{const m=y+'-'+pad(i+1),r=mv[m]||{in:0,hd:0,out:0,adj:0};
+    return {...r,m,left:!ks.length||m<ks[0]||m>now?null:Math.max(0,q-ks.filter(k=>k>m).reduce((a,k)=>a+mv[k].net,0))}})}
+function stockGraph(){
+  const its=stkOn(),box=$('#kSheet');if(!its.length){box.innerHTML='<div class="empty">ยังไม่มีรายการสต็อก</div>';return}
+  if(!its.some(i=>i.id===stgIt)){const c={};S.stock.log.forEach(l=>l.lines.forEach(x=>c[x.id]=(c[x.id]||0)+1));stgIt=its.slice().sort((a,b)=>(c[b.id]||0)-(c[a.id]||0))[0].id}
+  const ty=TODAY.slice(0,4),ys=[...new Set([ty,...S.stock.log.map(l=>iso(new Date(l.at)).slice(0,4))])].sort().reverse();if(!ys.includes(stgY))stgY=ty;
+  const it=its.find(i=>i.id===stgIt),M=stockYear(it,stgY),u=esc(it.unit),sum=k=>M.reduce((a,r)=>a+r[k],0),used=sum('hd')+sum('out'),has=M.some(r=>r.in||r.hd||r.out||r.adj)||M.some(r=>r.left);
+  const f=v=>v==null?'-':(+v.toFixed(2)).toLocaleString('th-TH');
+  box.innerHTML=`<div class="row stgf"><label class="f">รายการ<select class="in" id="gI">${stkOpts(i=>esc(i.nm),it.id)}</select></label><label class="f">ปี พ.ศ.<select class="in" id="gY">${ys.map(y=>`<option value="${y}" ${y===stgY?'selected':''}>${+y+543}</option>`).join('')}</select></label></div>
+    <div class="stgh"><button type="button" class="thb big" id="gP" aria-label="รูป ${esc(it.nm)}">${it.imgs[0]?`<img data-img="${it.imgs[0]}" alt="">`:noPic}</button><div><b class="stgn">${esc(it.nm)}</b><div class="muted">${GRP[it.grp]}</div></div>
+      <dl><div><dt>รับเข้าทั้งปี</dt><dd class="num">${f(sum('in'))} <small>${u}</small></dd></div><div><dt>ใช้ไปทั้งปี</dt><dd class="num">${f(used)} <small>${u}</small></dd></div><div><dt>คงเหลือตอนนี้</dt><dd class="num">${f(qOf(it))} <small>${u}</small></dd></div></dl></div>
+    ${has?`<div class="wgs"><section class="wg"><div class="wgh"><h3>รับเข้าและใช้ไป</h3><span class="muted">${u}ต่อเดือน</span></div><div class="wgleg"><span><i class="sq" style="background:${CIN}"></i>รับเข้า</span><span><i class="sq" style="background:${COUT}"></i>ใช้ไป (ฟอก + เบิกออก)</span></div><div class="wgc" data-c="bar"></div></section>
+      <section class="wg"><div class="wgh"><h3>คงเหลือสิ้นเดือน</h3><span class="muted">${u}${it.min>0?` · จุดสั่งซื้อ ${f(it.min)}`:''}</span></div><div class="wgc" data-c="line"></div></section></div>
+      <div class="tw mt"><table class="g ro"><thead><tr><th>เดือน</th><th class="n">รับเข้า</th><th class="n">ตัดจากการฟอก</th><th class="n">เบิกออก</th><th class="n">ปรับจากการนับ</th><th class="n">คงเหลือสิ้นเดือน</th></tr></thead><tbody>${M.map((r,i)=>`<tr><td>${MTH[i]}</td>${['in','hd','out'].map(k=>`<td class="n num">${r[k]?f(r[k]):'-'}</td>`).join('')}<td class="n num">${r.adj?(r.adj>0?'+':'')+f(r.adj):'-'}</td><td class="n num">${f(r.left)}</td></tr>`).join('')}</tbody></table></div>`
+      :`<div class="empty" style="padding:32px 0">ปี ${+stgY+543} ยังไม่มีการรับเข้าหรือใช้ ${esc(it.nm)}</div>`}`;
+  imgFill(box);
+  $('#gI').onchange=e=>{stgIt=e.target.value;stockGraph()};$('#gY').onchange=e=>{stgY=e.target.value;stockGraph()};
+  $('#gP').onclick=()=>it.imgs.length?itemPics(it.id):editItem(it.id);
+  if(!has)return;
+  const draw=()=>$$('[data-c]',box).forEach(el=>{const bar=el.dataset.c==='bar';
+    const W=Math.max(270,el.clientWidth),nar=W<560,H=nar?220:260,L=10,R=10,T=26,B=28,pw=W-L-R,ph=H-T-B,bw=pw/12;
+    const all=bar?M.flatMap(r=>[r.in,r.hd+r.out]):[...M.map(r=>r.left||0),it.min||0];const st=niceMax(Math.max(...all)*1.05/4)||1,nt=Math.max(1,Math.ceil(Math.max(...all)*1.05/st-1e-9)),ym=st*nt;
+    const X=i=>L+bw*(i+.5),Y=v=>T+ph-v/ym*ph;
+    let o=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${bar?'รับเข้าและใช้ไป':'คงเหลือสิ้นเดือน'} ${esc(it.nm)} รายเดือน ปี ${+stgY+543}">`;
+    for(let k=0;k<=nt;k++)o+=`<line x1="${L}" x2="${W-R}" y1="${Y(st*k)}" y2="${Y(st*k)}" class="${k?'gl':'base'}"/>`;
+    MS.forEach((m,i)=>{if(!nar||i%2===0)o+=`<text x="${X(i)}" y="${H-8}" class="ax" text-anchor="middle">${m}</text>`});
+    if(bar){const w=Math.min(24,bw*.36);
+      M.forEach((r,i)=>[[r.in,CIN,-1],[r.hd+r.out,COUT,1]].forEach(([v,c,d])=>{if(!v)return;const x=d<0?X(i)-w-1:X(i)+1,y=Y(v),h=T+ph-y,rr=Math.min(4,w/2,h);
+        o+=`<path d="M${x} ${T+ph}V${y+rr}q0 ${-rr} ${rr} ${-rr}H${x+w-rr}q${rr} 0 ${rr} ${rr}V${T+ph}z" fill="${c}"/>`;const t=f(v);if(t.length*7.2<=(nar?0:bw*.48))o+=`<text x="${x+w/2}" y="${y-6}" class="pv" text-anchor="middle">${t}</text>`}))}
+    else{if(it.min>0)o+=`<line x1="${L}" x2="${W-R}" y1="${Y(it.min)}" y2="${Y(it.min)}" class="lim"/><text x="${W-R}" y="${Y(it.min)-5}" class="limt" text-anchor="end">จุดสั่งซื้อ ${f(it.min)}</text>`;
+      let p='',pen=false;M.forEach((r,i)=>{if(r.left==null)return;p+=(pen?'L':'M')+X(i).toFixed(1)+' '+Y(r.left).toFixed(1);pen=true});
+      o+=`<path d="${p}" fill="none" stroke="${CIN}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;let lx=-99;
+      M.forEach((r,i)=>{if(r.left==null)return;o+=`<circle cx="${X(i)}" cy="${Y(r.left)}" r="4.5" fill="${CIN}" stroke="#fff" stroke-width="1.5"/>`;const t=f(r.left);if(X(i)-lx<t.length*8+4)return;lx=X(i);o+=`<text x="${X(i)}" y="${Y(r.left)-10}" class="pv" text-anchor="middle">${t}</text>`})}
+    o+=`<line class="xh" x1="0" x2="0" y1="${T}" y2="${T+ph}" visibility="hidden"/><rect x="0" y="0" width="${W}" height="${H}" fill="transparent" class="hit"/></svg><div class="wgtip" hidden></div>`;el.innerHTML=o;
+    const svg=$('svg',el),tip=$('.wgtip',el),xh=$('.xh',svg);
+    const show=e=>{const b=svg.getBoundingClientRect(),i=Math.max(0,Math.min(11,Math.floor(((e.clientX-b.left)*W/b.width-L)/bw))),r=M[i];if(!bar){xh.setAttribute('x1',X(i));xh.setAttribute('x2',X(i));xh.setAttribute('visibility','visible')}
+      tip.innerHTML=`<b>${MTH[i]} ${+stgY+543}</b>`+(bar?`<div><i class="sq" style="background:${CIN}"></i>รับเข้า <b class="num">${f(r.in)}</b></div><div><i class="sq" style="background:${COUT}"></i>ใช้ไป <b class="num">${f(r.hd+r.out)}</b> ${u}</div>`:`<div>คงเหลือ <b class="num">${f(r.left)}</b> ${u}</div>`);
+      tip.hidden=false;const tx=X(i)*el.clientWidth/W;tip.style.left=Math.max(0,tx+12+tip.offsetWidth>el.clientWidth?tx-tip.offsetWidth-12:tx+12)+'px'};
+    svg.addEventListener('pointermove',show);svg.addEventListener('pointerdown',show);svg.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){tip.hidden=true;xh.setAttribute('visibility','hidden')}})});
+  draw();if(window._sgRO)window._sgRO.disconnect();let w0=box.clientWidth;
+  window._sgRO=new ResizeObserver(()=>{if($('#gI')&&box.clientWidth!==w0){w0=box.clientWidth;requestAnimationFrame(draw)}});window._sgRO.observe(box)}
 const fmtAt=s=>{const d=new Date(s);return thS(iso(d))+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
 async function countStock(){
-  const its=S.stock.items;
+  const its=stkOn();
   const v=await ask({title:'นับสต็อก',cls:'mid',body:`<label class="f">ผู้นับ *${staffSel('cBy')}</label>
     <p class="muted mt2">ตัวเลขตั้งต้นคือยอดในระบบ ใส่จำนวนที่นับได้จริง</p>
-    ${its.map(i=>`<div class="sitem mt2"><div><div class="nm">${esc(i.nm)}</div><div class="meta">ในระบบ ${qOf(i)} ${i.unit}</div></div>
+    ${its.map((i,k)=>`${!k||its[k-1].grp!==i.grp?`<h3 class="grh">${GRP[i.grp]}</h3>`:''}<div class="sitem mt2"><div><div class="nm">${esc(i.nm)}</div><div class="meta">ในระบบ ${qOf(i)} ${i.unit}</div></div>
       <div class="step"><button type="button" class="btn" data-m="${i.id}" aria-label="ลด">−</button><input class="in num" data-c="${i.id}" value="${qOf(i)}" inputmode="numeric" aria-label="${esc(i.nm)} นับได้"><button type="button" class="btn" data-p="${i.id}" aria-label="เพิ่ม">+</button></div></div>`).join('')}`,
     buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'ส่งไปที่คอม',cls:'pri',value:o=>({by:$('#cBy',o).value.trim(),c:Object.fromEntries($$('[data-c]',o).map(x=>[x.dataset.c,Math.max(0,parseInt(x.value)||0)]))}),
       check:o=>{if(!$('#cBy',o).value.trim()){$('#cBy',o).style.borderColor='var(--danger)';$('#cBy',o).focus();return false}return true}}],
-    onOpen:o=>{enterNext(o);$$('[data-m],[data-p]',o).forEach(b=>b.onclick=()=>{const id=b.dataset.m||b.dataset.p;const x=$('[data-c="'+id+'"]',o);x.value=Math.max(0,(parseInt(x.value)||0)+(b.dataset.m?-1:1))})}});
+    onOpen:o=>{enterNext(o);$$('.step [data-m],.step [data-p]',o).forEach(b=>b.onclick=()=>{const id=b.dataset.m||b.dataset.p;const x=$('[data-c="'+id+'"]',o);x.value=Math.max(0,(parseInt(x.value)||0)+(b.dataset.m?-1:1))})}});
   if(!v)return;
   const lines=[];its.forEach(i=>{const before=qOf(i),after=v.c[i.id];if(after!==before){lines.push({id:i.id,before,after});
     const diff=after-before;if(diff>0){if(!i.lots.length)i.lots.push({lot:'',exp:'',q:0});i.lots.sort((a,b)=>b.exp.localeCompare(a.exp))[0].q+=diff}else{let left=-diff;i.lots.sort((a,b)=>a.exp.localeCompare(b.exp)).forEach(l=>{const t=Math.min(l.q,left);l.q-=t;left-=t})}}});
@@ -1374,8 +1543,8 @@ async function countStock(){
   save();renderStock();
 }
 async function moveStock(sign){
-  const its=S.stock.items;
-  const v=await ask({title:sign>0?'รับของเข้า':'เบิกออก',body:`<label class="f">รายการ *<select class="in" id="mI">${its.map(i=>`<option value="${i.id}">${esc(i.nm)} (มี ${qOf(i)} ${i.unit})</option>`).join('')}</select></label>
+  const its=stkOn();if(!its.length)return info('ยังไม่มีรายการ','กด เพิ่มรายการ ก่อน');
+  const v=await ask({title:sign>0?'รับของเข้า':'เบิกออก',body:`<label class="f">รายการ *<select class="in" id="mI">${stkOpts(i=>`${esc(i.nm)} (มี ${qOf(i)} ${esc(i.unit)})`)}</select></label>
     <label class="f mt2">จำนวน *<input class="in num" id="mQ" inputmode="numeric" autofocus></label>
     ${sign>0?`<div class="row mt2"><label class="f" style="flex:1">ล็อต *<input class="in" id="mL"></label><label class="f" style="flex:1">วันหมดอายุ *<input class="in" type="date" id="mE"></label></div>`
       :`<label class="f mt2">เหตุผล<select class="in" id="mR"><option>ใช้ในหน่วย</option><option>ชำรุด</option><option>หมดอายุ</option><option>คืนบริษัท</option></select></label>`}
