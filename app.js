@@ -841,6 +841,7 @@ function renderReg(){
       <button class="btn pri" id="aGo" type="button">ค้นหา</button></div><div id="aOut" role="status"></div>`
     :`<div class="row rsr"><label class="f search" style="flex:1">ค้นหาชื่อหรือ HN<input class="in" id="rq" autocomplete="off" placeholder="พิมพ์ชื่อหรือ HN"></label>
       <label class="f" style="width:170px">สิทธิ์<select class="in" id="rr"><option value="">ทุกสิทธิ์</option>${Object.keys(RTN).map(k=>`<option value="${k}">${k} ${RTN[k]}</option>`).join('')}</select></label>
+      ${[['rd','แพทย์','dr'],['rn','พยาบาล','nr']].map(([id,l,k])=>`<label class="f" style="width:170px">${l}<select class="in" id="${id}"><option value="">ทุกคน</option>${[...new Set(D.P.map((_,i)=>pt(i)[k]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'th')).map(n=>`<option value="=${esc(n)}">${esc(n)}</option>`).join('')}<option value="-">ยังไม่ระบุ</option></select></label>`).join('')}
       <button class="btn" id="newPt" type="button" style="align-self:flex-end">เพิ่มผู้ป่วยใหม่</button></div>`}
     <div class="tw mt2"><table class="g"><thead><tr>${regTab==='ref'?'<th></th>':''}<th>hreg</th><th>hn</th><th>name</th><th>แพทย์</th><th>พยาบาล</th><th>flag</th><th>T</th><th>last sess</th><th class="c">u</th><th class="c">sh</th><th class="n">BF</th><th class="c">PT</th><th class="n">payrate</th><th>Last Update</th><th>Auth Code</th></tr></thead><tbody id="rl" class="${PT_EDIT?'':'ro'}"></tbody></table></div>
     <p class="muted mt2">${regTab==='reg'?'คนไข้ทั้งหมดของหน่วย รวมคนที่เคยฟอกแล้วย้ายไป'+(PT_EDIT?' · คลิกชื่อเพื่อดูหรือแก้ข้อมูล':''):'ตารางนี้คือคนไข้ที่จำหน่ายหรือส่งต่อไปแล้ว กด เลือก เพื่อรับกลับเข้ามา'}</p></div>
@@ -851,13 +852,13 @@ function renderReg(){
   </div></div>`;
   $$('[data-r]').forEach(b=>b.onclick=()=>{regTab=b.dataset.r;renderReg()});
   const inRef=regTab==='ref';
-  const draw=()=>{const q=inRef?'':$('#rq').value.trim().toLowerCase(),rr=inRef?'':$('#rr').value;
-    const L=inRef?referHits(referVal()):D.P.map((_,i)=>pt(i)).filter(p=>(!q||p.hn.includes(q)||p.name.toLowerCase().includes(q))&&(!rr||p.right===rr));
+  const draw=()=>{const q=inRef?'':$('#rq').value.trim().toLowerCase(),rr=inRef?'':$('#rr').value,who=(id,n)=>{const v=$(id).value;return !v||(v==='-'?!n:'='+n===v)};
+    const L=inRef?referHits(referVal()):D.P.map((_,i)=>pt(i)).filter(p=>(!q||p.hn.includes(q)||p.name.toLowerCase().includes(q))&&(!rr||p.right===rr)&&who('#rd',p.dr)&&who('#rn',p.nr));
     $('#rl').innerHTML=L.map(p=>{const l=lastSess(p.i);const r=S.recs.filter(x=>x.pi===p.i).sort((a,b)=>b.date.localeCompare(a.date))[0];const f=fee(p.right).fee;const o=S.pts[p.hn]||{};
       return `<tr data-i="${p.i}" class="${p.status!=='active'?'out':''}">${inRef?`<td class="c">${p.status!=='active'?`<button class="btn sm" data-pick="${p.i}" type="button">เลือก</button>`:'ฟอกอยู่'}</td>`:''}<td>${esc(S.hcode||'-')}</td><td class="num">${p.hn}</td><td class="${green(p.right,p.hn)?'gov':''}"><div class="ptn"><button type="button" class="thb rd" data-who="${p.i}" aria-label="รูป แพทย์ และพยาบาลของ ${esc(p.name)}">${p.img?`<img data-img="${p.img}" alt="">`:noPic}</button>${esc(p.name)}</div></td>${[p.dr,p.nr].map(n=>`<td><button type="button" class="lnk who" data-who="${p.i}">${n?esc(n):'+ ใส่ชื่อ'}</button></td>`).join('')}<td class="c">${p.status!=='active'?'E':''}</td><td></td><td class="num">${l?th(l)+' '+(r?.tS||''):''}</td><td class="c num">${r?pad(r.u+1):''}</td><td class="c">${r?r.shift:''}</td><td class="n num">${r?.bfr||''}</td><td class="c">${rtTag(p.right)}</td><td class="n num">${f==null?'':f}</td><td class="num">${o.upd?th(o.upd):''}</td><td class="num">${esc(o.auth||'')}</td></tr>`}).join('')||`<tr><td colspan="${inRef?16:15}" class="empty"><div class="rnone">${inRef?($('#aH').value.trim()||$('#aN').value.trim()?'ไม่พบในหน่วยนี้':'ยังไม่มีคนไข้ที่จำหน่ายหรือส่งต่อ'):D.P.length?'ไม่พบชื่อที่ค้นหา':'หน่วยนี้ยังไม่มีผู้ป่วยในทะเบียน กด เพิ่มผู้ป่วยใหม่ เพื่อเริ่ม'}</div></td></tr>`;
     imgFill($('#rl'));
     if(PT_EDIT)$$('#rl tr[data-i]').forEach(tr=>tr.onclick=()=>ptForm(+tr.dataset.i))};
-  if(inRef)referUI(draw);else{$('#rl').onclick=e=>{const w=e.target.closest('[data-who]');if(w)ptWho(+w.dataset.who,draw)};$('#rq').oninput=draw;$('#rr').onchange=draw}draw();
+  if(inRef)referUI(draw);else{$('#rl').onclick=e=>{const w=e.target.closest('[data-who]');if(w)ptWho(+w.dataset.who,()=>{const v=['rq','rr','rd','rn'].map(k=>$('#'+k).value);renderReg();['rq','rr','rd','rn'].forEach((k,i)=>{const e=$('#'+k);e.value=v[i];if(e.selectedIndex<0)e.value=''});$('#rq').oninput()})};$('#rq').oninput=draw;$('#rr').onchange=$('#rd').onchange=$('#rn').onchange=draw}draw();
   if($('#sks'))$('#sks').onclick=async()=>{if(await confirmBox('ตรวจ สกส.','ส่งรายชื่อคนไข้ที่รับใหม่และปรับปรุงข้อมูลสิทธิ์ล่าสุดจาก สกส.','ปรับปรุงข้อมูล')){S.sks=TODAY;save();renderReg()}};
   if($('#newPt'))$('#newPt').onclick=()=>newPatient();
 }
@@ -1139,6 +1140,36 @@ const wgLim=g=>g.lo!=null&&g.hi!=null?`เกณฑ์ ${fmtN(g.lo)}–${fmtN(g.
 let wgFresh=false;
 const niceMax=v=>{if(!(v>0))return 1;const p=Math.pow(10,Math.floor(Math.log10(v)));const f=v/p;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p};
 const fmtN=v=>v==null?'-':(Math.abs(v)<10?+v.toFixed(2):Math.abs(v)<100?+v.toFixed(1):Math.round(v)).toLocaleString('th-TH');
+/* กราฟเส้นมีตัวเลขบนจุด ใช้ร่วมกันทั้งระบบน้ำและสต็อก: g = {t,u,lo,hi,loT,out,s:[{k,n,c}]}, days = แกนนอน, val(วัน,คีย์)
+   o2: tick(i,W) ป้ายแกนนอน · head(d) หัวป้ายค่า · none(d) ข้อความวันที่ไม่มีค่า · zero:false = ไม่เขียนเลข 0 บนจุด */
+function lineChart(box,g,days,val,o2={}){
+    const nd=days.length,out=v=>g.out?v!=null&&g.out(v):wgOut(g,v);
+    const W=Math.max(280,box.clientWidth),H=W<560?230:280,L=W<560?14:24,R=W<560?14:24,T=30,B=30,pw=W-L-R,ph=H-T-B;
+    const all=days.flatMap(d=>g.s.map(s=>val(d,s.k))).filter(v=>v!=null);const mx=Math.max(...all,g.hi!=null?g.hi*1.2:g.lo!=null?g.lo*1.2:0),st=niceMax(mx/4)||1,nt=Math.max(1,Math.ceil(mx/st-1e-9)),ym=st*nt;
+    const X=i=>L+(nd===1?pw/2:i*pw/(nd-1)),Y=v=>T+ph-(Math.min(v,ym)/ym)*ph;
+    let o=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(g.t)} ${o2.aria||'รายวัน'}">`;
+    for(let k=0;k<=nt;k++){const v=st*k,yy=Y(v);o+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" class="${k?'gl':'base'}"/>`}
+    const step=W<560?7:nd>20?2:1;days.forEach((d,i)=>{const tk=o2.tick?o2.tick(i,W):i%step===0||(i===nd-1&&(nd-1)%step>=step/2)?i+1:'';if(tk!=='')o+=`<line x1="${X(i)}" x2="${X(i)}" y1="${T+ph}" y2="${T+ph+5}" class="tk"/><text x="${X(i)}" y="${H-6}" class="ax" text-anchor="middle">${tk}</text>`});
+    if(g.lo!=null&&g.hi!=null)o+=`<rect x="${L}" y="${Y(g.hi)}" width="${pw}" height="${Y(g.lo)-Y(g.hi)}" class="band"/>`;
+    [[g.hi,g.lo!=null?'สูงสุด ':'เกณฑ์ ',-5],[g.lo,g.loT||'ต่ำสุด ',g.loT?-5:14]].forEach(([v,t,dy])=>{if(v==null)return;const yy=Y(v);o+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" class="lim"/>`;if(!g.loT||W>=560)o+=`<text x="${W-R}" y="${yy+dy}" class="limt" text-anchor="end">${t}${fmtN(v)}</text>`});
+    g.s.forEach(s=>{let p='';let pen=false;days.forEach((d,i)=>{const v=val(d,s.k);if(v==null)return;p+=(pen?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1);pen=true});
+      o+=`<path d="${p}" fill="none" stroke="${s.c}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+      /* ตัวเลขบนทุกจุด (แบบในรูป) ถ้าจอแคบจนชนกัน ข้ามตัวที่ชน ส่วนจุดนอกเกณฑ์แสดงเสมอ */
+      let lastX=-1e9;
+      days.forEach((d,i)=>{const v=val(d,s.k);if(v==null)return;const over=out(v);const cx=X(i),cy=Y(v);
+        o+=over?`<circle cx="${cx}" cy="${cy}" r="6" class="over"/>`:`<circle cx="${cx}" cy="${cy}" r="4.5" fill="${s.c}" stroke="#fff" stroke-width="1.5"/>`;
+        if(v===0&&o2.zero===false)return;const t=fmtN(v),w=t.length*7+6;if((!over||g.loT)&&cx-lastX<w)return;lastX=cx;
+        o+=`<text x="${cx}" y="${cy-10}" class="pv${over?' pvo':''}" fill="${s.c}" text-anchor="middle">${t}</text>`})});
+    o+=`<line class="xh" x1="0" x2="0" y1="${T}" y2="${T+ph}" visibility="hidden"/><rect x="${L-8}" y="0" width="${pw+16}" height="${H}" fill="transparent" class="hit"/></svg><div class="wgtip" hidden></div>`;
+    box.innerHTML=o;
+    const svg=$('svg',box),tip=$('.wgtip',box),xh=$('.xh',svg);
+    const at=ev=>{const r=svg.getBoundingClientRect();const x=(ev.clientX-r.left)*W/r.width;return Math.max(0,Math.min(nd-1,Math.round((x-L)/(nd===1?1:pw/(nd-1)))))};
+    const show=ev=>{const i=at(ev),d=days[i];const vs=g.s.map(s=>({s,v:val(d,s.k)}));xh.setAttribute('x1',X(i));xh.setAttribute('x2',X(i));xh.setAttribute('visibility','visible');
+      tip.innerHTML=`<b>${o2.head?o2.head(d):thS(d)+'/'+(+d.slice(0,4)+543)}</b>${o2.none&&o2.none(d)?`<div class="muted">${o2.none(d)}</div>`:vs.map(({s,v})=>`<div>${g.s.length>1?`<i style="background:${s.c}"></i>${esc(s.n)} `:''}<b class="num">${fmtN(v)}</b> ${g.u}${out(v)?` <span class="wgbad">⚠ ${g.loT?'ถึงจุดสั่งซื้อ':'นอกเกณฑ์'}</span>`:''}</div>`).join('')}`;
+      tip.hidden=false;const bw=box.clientWidth,tx=X(i)*bw/W;tip.style.left=Math.max(0,Math.min(bw-tip.offsetWidth,tx+12>bw-tip.offsetWidth?tx-tip.offsetWidth-12:tx+12))+'px'};
+    const hide=()=>{tip.hidden=true;xh.setAttribute('visibility','hidden')};
+    svg.addEventListener('pointermove',show);svg.addEventListener('pointerdown',show);svg.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')hide()});
+}
 function waterGraph(){
   /* repo บนคลาวด์: โหลดบันทึกล่าสุดจาก Supabase ก่อนวาด (ทุกครั้งที่เปิดแท็บกราฟ) */
   if(typeof wDbLoad==='function'&&!wgFresh){wgFresh=true;$('#wSheet').innerHTML='<p class="muted">กำลังโหลดข้อมูลระบบน้ำจากฐานข้อมูล…</p>';
@@ -1156,33 +1187,7 @@ function waterGraph(){
         ${lim?(bad.length?`<div class="wgsum bad"><b>⚠ นอกเกณฑ์ ${bad.length} วัน:</b> ${bad.map(thS).join(', ')}</div>`:has?`<div class="wgsum ok">✓ ไม่มีวันที่นอกเกณฑ์</div>`:''):''}
         ${has?`<div class="wgc"></div>`:`<div class="empty" style="padding:24px 0">เดือนนี้ยังไม่มีบันทึก</div>`}</section>`}).join('')}</div>`;
   $('#wM').onchange=e=>{if(e.target.value){wMon=e.target.value;wgFresh=false;waterGraph()}};
-  const draw=()=>$$('.wg').forEach(sec=>{const box=$('.wgc',sec);if(!box)return;const g=WG[+sec.dataset.g];
-    const W=Math.max(280,box.clientWidth),H=W<560?230:280,L=W<560?14:24,R=W<560?14:24,T=30,B=30,pw=W-L-R,ph=H-T-B;
-    const all=days.flatMap(d=>g.s.map(s=>val(d,s.k))).filter(v=>v!=null);const mx=Math.max(...all,g.hi!=null?g.hi*1.2:0),st=niceMax(mx/4)||1,nt=Math.max(1,Math.ceil(mx/st-1e-9)),ym=st*nt;
-    const X=i=>L+(nd===1?pw/2:i*pw/(nd-1)),Y=v=>T+ph-(Math.min(v,ym)/ym)*ph;
-    let o=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(g.t)} รายวัน">`;
-    for(let k=0;k<=nt;k++){const v=st*k,yy=Y(v);o+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" class="${k?'gl':'base'}"/>`}
-    const step=W<560?7:nd>20?2:1;days.forEach((d,i)=>{if(i%step===0||(i===nd-1&&(nd-1)%step>=step/2))o+=`<line x1="${X(i)}" x2="${X(i)}" y1="${T+ph}" y2="${T+ph+5}" class="tk"/><text x="${X(i)}" y="${H-6}" class="ax" text-anchor="middle">${i+1}</text>`});
-    if(g.lo!=null&&g.hi!=null)o+=`<rect x="${L}" y="${Y(g.hi)}" width="${pw}" height="${Y(g.lo)-Y(g.hi)}" class="band"/>`;
-    [[g.hi,g.lo!=null?'สูงสุด ':'เกณฑ์ ',-5],[g.lo,'ต่ำสุด ',14]].forEach(([v,t,dy])=>{if(v==null)return;const yy=Y(v);o+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" class="lim"/><text x="${W-R}" y="${yy+dy}" class="limt" text-anchor="end">${t}${fmtN(v)}</text>`});
-    g.s.forEach(s=>{let p='';let pen=false;days.forEach((d,i)=>{const v=val(d,s.k);if(v==null)return;p+=(pen?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1);pen=true});
-      o+=`<path d="${p}" fill="none" stroke="${s.c}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
-      /* ตัวเลขบนทุกจุด (แบบในรูป) ถ้าจอแคบจนชนกัน ข้ามตัวที่ชน ส่วนจุดนอกเกณฑ์แสดงเสมอ */
-      let lastX=-1e9;
-      days.forEach((d,i)=>{const v=val(d,s.k);if(v==null)return;const over=wgOut(g,v);const cx=X(i),cy=Y(v);
-        o+=over?`<circle cx="${cx}" cy="${cy}" r="6" class="over"/>`:`<circle cx="${cx}" cy="${cy}" r="4.5" fill="${s.c}" stroke="#fff" stroke-width="1.5"/>`;
-        const t=fmtN(v),w=t.length*7+6;if(!over&&cx-lastX<w)return;lastX=cx;
-        o+=`<text x="${cx}" y="${cy-10}" class="pv${over?' pvo':''}" fill="${s.c}" text-anchor="middle">${t}</text>`})});
-    o+=`<line class="xh" x1="0" x2="0" y1="${T}" y2="${T+ph}" visibility="hidden"/><rect x="${L-8}" y="0" width="${pw+16}" height="${H}" fill="transparent" class="hit"/></svg><div class="wgtip" hidden></div>`;
-    box.innerHTML=o;
-    const svg=$('svg',box),tip=$('.wgtip',box),xh=$('.xh',svg);
-    const at=ev=>{const r=svg.getBoundingClientRect();const x=(ev.clientX-r.left)*W/r.width;return Math.max(0,Math.min(nd-1,Math.round((x-L)/(nd===1?1:pw/(nd-1)))))};
-    const show=ev=>{const i=at(ev),d=days[i];const vs=g.s.map(s=>({s,v:val(d,s.k)}));xh.setAttribute('x1',X(i));xh.setAttribute('x2',X(i));xh.setAttribute('visibility','visible');
-      tip.innerHTML=`<b>${thS(d)}/${+d.slice(0,4)+543}</b>${!S.water[d]?'<div class="muted">ยังไม่ได้ตรวจ</div>':vs.map(({s,v})=>`<div>${g.s.length>1?`<i style="background:${s.c}"></i>${esc(s.n)} `:''}<b class="num">${fmtN(v)}</b> ${g.u}${wgOut(g,v)?' <span class="wgbad">⚠ นอกเกณฑ์</span>':''}</div>`).join('')}`;
-      tip.hidden=false;const bw=box.clientWidth,tx=X(i)*bw/W;tip.style.left=Math.max(0,Math.min(bw-tip.offsetWidth,tx+12>bw-tip.offsetWidth?tx-tip.offsetWidth-12:tx+12))+'px'};
-    const hide=()=>{tip.hidden=true;xh.setAttribute('visibility','hidden')};
-    svg.addEventListener('pointermove',show);svg.addEventListener('pointerdown',show);svg.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')hide()});
-  });
+  const draw=()=>$$('.wg').forEach(sec=>{const box=$('.wgc',sec);if(box)lineChart(box,WG[+sec.dataset.g],days,val,{none:d=>S.water[d]?'':'ยังไม่ได้ตรวจ'})});
   draw();
   if(window._wgRO)window._wgRO.disconnect();
   window._wgRO=new ResizeObserver(()=>{if(wTab==='graph'&&$('.wgs'))requestAnimationFrame(draw)});window._wgRO.observe($('.wgs'));
@@ -1399,14 +1404,15 @@ const stkInfo=it=>{const L=it.lots.filter(l=>l.q>0);const good=L.filter(l=>l.exp
   const ex=!L.length?['na','–','ไม่มีของ']:!nx?['lo','⚠','ไม่ทราบวันหมดอายุ']:left<0?['no','✕','มีของหมดอายุ']:left<=EXPN?['lo','⚠',`ใกล้หมดอายุ เหลือ ${left} วัน`]:['ok','✓','ไม่ใกล้หมดอายุ'];
   return {ready,expired,unk,nx,st,ex}};
 const stkTag=([c,i,t])=>`<span class="sk ${c}"><span aria-hidden="true">${i}</span> ${t}</span>`;
-let stkTab='list',stgIt='',stgY='';
+let stkTab='list',kMon=TODAY.slice(0,7),kBy='m',kVal='left',kIt='';
 /* รายการที่ใช้งานอยู่ เรียงตามส่วน (ลบแล้ว = off เก็บไว้ให้ประวัติเก่าอ่านชื่อได้) */
 const stkOn=()=>Object.keys(GRP).flatMap(g=>S.stock.items.filter(i=>i.grp===g&&!i.off));
 const stkOpts=(label,sel)=>Object.entries(GRP).map(([g,n])=>{const L=stkOn().filter(i=>i.grp===g);return L.length?`<optgroup label="${n}">${L.map(i=>`<option value="${i.id}" ${i.id===sel?'selected':''}>${label(i)}</option>`).join('')}</optgroup>`:''}).join('');
 function renderStock(){
-  $('#main').innerHTML=`<div class="tabs"><button type="button" data-k="list" class="${stkTab==='list'?'on':''}">รายการสต็อก</button><button type="button" data-k="graph" class="${stkTab==='graph'?'on':''}">กราฟรายเดือน</button></div><div class="sheet" id="kSheet"></div>`;
+  $('#main').innerHTML=`<div class="tabs wtabs3"><button type="button" data-k="list" class="${stkTab==='list'?'on':''}">รายการสต็อก</button><button type="button" data-k="mon" class="${stkTab==='mon'?'on':''}">ตารางรายเดือน</button><button type="button" data-k="graph" class="${stkTab==='graph'?'on':''}">กราฟรายเดือน</button></div><div class="sheet" id="kSheet"></div>`;
   $$('[data-k]').forEach(b=>b.onclick=()=>{stkTab=b.dataset.k;renderStock()});
-  stkTab==='graph'?stockGraph():stockList()}
+  stkTab==='graph'?stockGraph():stkTab==='mon'?stockMon():stockList()}
+const stkLines=l=>l.lines.map(x=>{const it=S.stock.items.find(i=>i.id===x.id);return esc(it?.nm||x.id)+' '+(x.after!=null?x.before+' → '+x.after:(x.q>0?'+':'')+x.q)}).join(', ');
 function stockList(){
   const its=S.stock.items;
   const lastCount=S.stock.log.find(l=>l.type==='นับสต็อก');
@@ -1426,7 +1432,7 @@ function stockList(){
       <p class="muted" style="margin:0">พร้อมใช้ = ยอดที่ยังไม่หมดอายุและทราบวันหมดอายุ · ใกล้หมดอายุ = เหลือไม่เกิน ${EXPN} วัน · กดรูปเพื่อดูรูปทั้งหมด กดชื่อเพื่อดูล็อตและแก้ไขรายการ</p>
     <div><h3 style="font-size:16px;margin:6px 0">ความเคลื่อนไหวล่าสุด</h3>
       <div class="tw"><table class="g"><thead><tr><th>เวลา</th><th>ประเภท</th><th>รายการ</th><th>โดย</th><th>จากเครื่อง</th></tr></thead><tbody>
-      ${S.stock.log.slice(0,30).map(l=>`<tr style="cursor:default"><td class="num">${fmtAt(l.at)}</td><td>${esc(l.type)}</td><td style="white-space:normal">${l.lines.map(x=>{const it=its.find(i=>i.id===x.id);return esc(it?.nm||x.id)+' '+(x.after!=null?x.before+' → '+x.after:(x.q>0?'+':'')+x.q)}).join(', ')}</td><td>${esc(l.by)}</td><td>${l.from}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">ยังไม่มีรายการ</td></tr>'}
+      ${S.stock.log.slice(0,30).map(l=>`<tr style="cursor:default"><td class="num">${fmtAt(l.at)}</td><td>${esc(l.type)}</td><td style="white-space:normal">${stkLines(l)}</td><td>${esc(l.by)}</td><td>${l.from}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">ยังไม่มีรายการ</td></tr>'}
       </tbody></table></div></div></div>`;
   $('#sCount').onclick=countStock;$('#sIn').onclick=()=>moveStock(1);$('#sOut').onclick=()=>moveStock(-1);$('#sAdd').onclick=()=>editItem(null);
   $$('[data-add]').forEach(b=>b.onclick=()=>editItem(null,b.dataset.add));
@@ -1474,55 +1480,62 @@ async function editItem(id,g0){
   let ids;try{ids=await box.save()}catch(e){return imgFail()}
   Object.assign(it,v,{imgs:ids});if(id==null){it.id='it'+Date.now().toString(36);S.stock.items.push(it)}
   save();box.done();renderStock()}
-/* ----- กราฟรายเดือน: รับเข้า / ใช้ไป และยอดคงเหลือสิ้นเดือน จากประวัติ S.stock.log ----- */
+/* ----- ตารางและกราฟรายเดือน (รูปแบบเดียวกับระบบน้ำ) คิดจากประวัติ S.stock.log -----
+   stockMv(it): {วัน: {in,hd,out,adj,net}}  short = ใช้จริงแต่ในระบบไม่มีของให้ตัด จึงไม่นับในยอดคงเหลือ
+   stockAt(it,mv,k): ค่าของวัน (yyyy-mm-dd) หรือเดือน (yyyy-mm) k: left = คงเหลือตอนสิ้นช่วง คิดย้อนจากยอดปัจจุบัน
+   คืน null เมื่อยังไม่ถึงหรือยังไม่มีประวัติของรายการนั้น */
 const MS=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
-const CIN='#2F6FC4',COUT='#D9772B';
-/* คืน 12 เดือน {in,hd,out,adj,left} left = null เมื่อยังไม่มีประวัติหรือเดือนยังไม่ถึง (คิดย้อนจากยอดปัจจุบัน) */
-function stockYear(it,y){
-  const mv={};S.stock.log.forEach(l=>{const m=iso(new Date(l.at)).slice(0,7);l.lines.forEach(x=>{if(x.id!==it.id)return;const r=mv[m]=mv[m]||{in:0,hd:0,out:0,adj:0,net:0};
-    if(x.after!=null){r.adj+=x.after-x.before;r.net+=x.after-x.before}else if(x.q>0){r.in+=x.q;r.net+=x.q}else{r[/^ตัดจากการฟอก/.test(l.type)?'hd':'out']-=x.q;r.net+=x.q+(x.short||0)}})});
-  const ks=Object.keys(mv).sort(),now=TODAY.slice(0,7),q=qOf(it);
-  return MS.map((_,i)=>{const m=y+'-'+pad(i+1),r=mv[m]||{in:0,hd:0,out:0,adj:0};
-    return {...r,m,left:!ks.length||m<ks[0]||m>now?null:Math.max(0,q-ks.filter(k=>k>m).reduce((a,k)=>a+mv[k].net,0))}})}
+const f2=v=>v==null?'':(+v.toFixed(2)).toLocaleString('th-TH');
+const logDay=l=>iso(new Date(l.at));
+function stockMv(it){const mv={};S.stock.log.forEach(l=>l.lines.forEach(x=>{if(x.id!==it.id)return;const d=logDay(l),r=mv[d]=mv[d]||{in:0,hd:0,out:0,adj:0,net:0};
+    if(x.after!=null){r.adj+=x.after-x.before;r.net+=x.after-x.before}else if(x.q>0){r.in+=x.q;r.net+=x.q}else{r[/^ตัดจากการฟอก/.test(l.type)?'hd':'out']-=x.q;r.net+=x.q+(x.short||0)}}));
+  return mv}
+function stockAt(it,mv,k){const ds=Object.keys(mv),n=k.length;if(k>TODAY.slice(0,n)||k<[...ds,TODAY].reduce((a,b)=>a<b?a:b).slice(0,n))return null;
+  const r={in:0,used:0,adj:0,left:qOf(it)};ds.forEach(d=>{const p=d.slice(0,n),x=mv[d];if(p===k){r.in+=x.in;r.used+=x.hd+x.out;r.adj+=x.adj}else if(p>k)r.left-=x.net});r.left=Math.max(0,r.left);return r}
+const monDays=m=>{const [y,n]=m.split('-').map(Number);return [...Array(new Date(y,n,0).getDate())].map((_,i)=>m+'-'+pad(i+1))};
+const isLow=(it,v)=>it.min>0&&v!=null&&v<=it.min;
+function stockMon(){
+  const days=monDays(kMon),nd=days.length,L=S.stock.log.filter(l=>logDay(l).startsWith(kMon)),has={};L.forEach(l=>(has[logDay(l)]=has[logDay(l)]||[]).push(l));
+  const rows=it=>{const mv=stockMv(it),V=days.map(d=>stockAt(it,mv,d)),sum=k=>V.reduce((a,r)=>a+(r?r[k]:0),0);
+    const R=[['รับเข้า','in'],['ใช้ไป','used'],...(V.some(r=>r&&r.adj)?[['ปรับจากการนับ','adj']]:[]),['คงเหลือ','left']],last=V.filter(Boolean).at(-1);
+    return R.map(([t,k],j)=>`<tr>${j?'':`<td rowspan="${R.length}" class="wg"><div class="kn">${it.imgs[0]?`<img data-img="${it.imgs[0]}" alt="">`:''}<span>${esc(it.nm)}</span></div></td>`}<td>${t}</td>${j?'':`<td rowspan="${R.length}" class="c num">${it.min||''}</td><td rowspan="${R.length}" class="c">${esc(it.unit)}</td>`}${V.map((r,i)=>{const v=r?r[k]:null,s=k==='left'?f2(v):v?(k==='adj'&&v>0?'+':'')+f2(v):'';
+      return days[i]<=TODAY?`<td class="c num wc ${k==='left'&&isLow(it,v)?'wbad':''}" data-d="${days[i]}">${s}</td>`:'<td></td>'}).join('')}<td class="c num"><b>${k==='left'?(last?f2(last.left):''):sum(k)?f2(sum(k)):''}</b></td></tr>`).join('')};
+  $('#kSheet').innerHTML=`<div class="row"><label class="f">เดือน<input class="in" type="month" id="kM" value="${kMon}" max="${TODAY.slice(0,7)}"></label><span style="align-self:flex-end">มีรายการ <b class="num">${Object.keys(has).length}</b> วัน <span class="muted">· กดเลขวันหรือช่องไหนก็ได้ เพื่อดูรายการของวันนั้น</span></span><span style="flex:1"></span><button class="btn" id="kPrint" type="button" style="align-self:flex-end">พิมพ์</button></div>
+  <div class="tw mt2 wmon kmon"><table class="g"><thead><tr><th>รายการ</th><th>การเคลื่อนไหว</th><th class="c">จุดสั่งซื้อ</th><th class="c">หน่วย</th>${days.map((d,i)=>`<th class="c wd ${has[d]?'has':''}" ${d<=TODAY?`data-d="${d}"`:''}>${i+1}</th>`).join('')}<th class="c">รวม</th></tr></thead><tbody>
+  ${Object.entries(GRP).map(([g,n])=>{const I=stkOn().filter(i=>i.grp===g);return `<tr class="wsr"><td colspan="${5+nd}">${n}${I.length?'':' <span style="font-weight:400">ยังไม่มีรายการ</span>'}</td></tr>${I.map(rows).join('')}`}).join('')}
+  <tr><td colspan="4" class="c"><b>ผู้ทำรายการ</b></td>${days.map(d=>`<td class="c wby">${esc([...new Set((has[d]||[]).map(l=>l.by).filter(b=>b&&!/^HN /.test(b)))].join(', '))}</td>`).join('')}<td></td></tr>
+  </tbody></table></div>
+  <p class="muted mt2">เลขวันพื้นเขียว = มีรายการ · ตัวแดง = เหลือเท่ากับหรือต่ำกว่าจุดสั่งซื้อ · ใช้ไป = ตัดจากการฟอก + เบิกออก · ช่องรวมของคงเหลือ = ยอดล่าสุดของเดือน</p>`;
+  $('#kM').onchange=e=>{if(e.target.value){kMon=e.target.value;stockMon()}};$('#kPrint').onclick=()=>print();
+  $$('.kmon [data-d]').forEach(c=>c.onclick=()=>stockDay(c.dataset.d));imgFill($('#kSheet'))}
+function stockDay(d){const L=S.stock.log.filter(l=>logDay(l)===d);
+  return ask({title:'รายการวันที่ '+th(d),cls:'mid',body:L.length?`<div class="tw"><table class="g ro"><thead><tr><th>เวลา</th><th>ประเภท</th><th>รายการ</th><th>โดย</th></tr></thead><tbody>${L.map(l=>`<tr><td class="num">${pad(new Date(l.at).getHours())}:${pad(new Date(l.at).getMinutes())}</td><td>${esc(l.type)}</td><td style="white-space:normal">${stkLines(l)}</td><td>${esc(l.by)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">วันนี้ไม่มีรายการ</div>',buttons:[{label:'ปิด',cls:'pri',value:true,cancel:true}]})}
+/* กราฟเส้นแบบระบบน้ำ รายการละกราฟ: รายวันใน 1 เดือน หรือรายเดือนทั้งปี */
+const KV={left:'คงเหลือ',used:'ใช้ไป',in:'รับเข้า'};
 function stockGraph(){
-  const its=stkOn(),box=$('#kSheet');if(!its.length){box.innerHTML='<div class="empty">ยังไม่มีรายการสต็อก</div>';return}
-  if(!its.some(i=>i.id===stgIt)){const c={};S.stock.log.forEach(l=>l.lines.forEach(x=>c[x.id]=(c[x.id]||0)+1));stgIt=its.slice().sort((a,b)=>(c[b.id]||0)-(c[a.id]||0))[0].id}
-  const ty=TODAY.slice(0,4),ys=[...new Set([ty,...S.stock.log.map(l=>iso(new Date(l.at)).slice(0,4))])].sort().reverse();if(!ys.includes(stgY))stgY=ty;
-  const it=its.find(i=>i.id===stgIt),M=stockYear(it,stgY),u=esc(it.unit),sum=k=>M.reduce((a,r)=>a+r[k],0),used=sum('hd')+sum('out'),has=M.some(r=>r.in||r.hd||r.out||r.adj)||M.some(r=>r.left);
-  const f=v=>v==null?'-':(+v.toFixed(2)).toLocaleString('th-TH');
-  box.innerHTML=`<div class="row stgf"><label class="f">รายการ<select class="in" id="gI">${stkOpts(i=>esc(i.nm),it.id)}</select></label><label class="f">ปี พ.ศ.<select class="in" id="gY">${ys.map(y=>`<option value="${y}" ${y===stgY?'selected':''}>${+y+543}</option>`).join('')}</select></label></div>
-    <div class="stgh"><button type="button" class="thb big" id="gP" aria-label="รูป ${esc(it.nm)}">${it.imgs[0]?`<img data-img="${it.imgs[0]}" alt="">`:noPic}</button><div><b class="stgn">${esc(it.nm)}</b><div class="muted">${GRP[it.grp]}</div></div>
-      <dl><div><dt>รับเข้าทั้งปี</dt><dd class="num">${f(sum('in'))} <small>${u}</small></dd></div><div><dt>ใช้ไปทั้งปี</dt><dd class="num">${f(used)} <small>${u}</small></dd></div><div><dt>คงเหลือตอนนี้</dt><dd class="num">${f(qOf(it))} <small>${u}</small></dd></div></dl></div>
-    ${has?`<div class="wgs"><section class="wg"><div class="wgh"><h3>รับเข้าและใช้ไป</h3><span class="muted">${u}ต่อเดือน</span></div><div class="wgleg"><span><i class="sq" style="background:${CIN}"></i>รับเข้า</span><span><i class="sq" style="background:${COUT}"></i>ใช้ไป (ฟอก + เบิกออก)</span></div><div class="wgc" data-c="bar"></div></section>
-      <section class="wg"><div class="wgh"><h3>คงเหลือสิ้นเดือน</h3><span class="muted">${u}${it.min>0?` · จุดสั่งซื้อ ${f(it.min)}`:''}</span></div><div class="wgc" data-c="line"></div></section></div>
-      <div class="tw mt"><table class="g ro"><thead><tr><th>เดือน</th><th class="n">รับเข้า</th><th class="n">ตัดจากการฟอก</th><th class="n">เบิกออก</th><th class="n">ปรับจากการนับ</th><th class="n">คงเหลือสิ้นเดือน</th></tr></thead><tbody>${M.map((r,i)=>`<tr><td>${MTH[i]}</td>${['in','hd','out'].map(k=>`<td class="n num">${r[k]?f(r[k]):'-'}</td>`).join('')}<td class="n num">${r.adj?(r.adj>0?'+':'')+f(r.adj):'-'}</td><td class="n num">${f(r.left)}</td></tr>`).join('')}</tbody></table></div>`
-      :`<div class="empty" style="padding:32px 0">ปี ${+stgY+543} ยังไม่มีการรับเข้าหรือใช้ ${esc(it.nm)}</div>`}`;
-  imgFill(box);
-  $('#gI').onchange=e=>{stgIt=e.target.value;stockGraph()};$('#gY').onchange=e=>{stgY=e.target.value;stockGraph()};
-  $('#gP').onclick=()=>it.imgs.length?itemPics(it.id):editItem(it.id);
-  if(!has)return;
-  const draw=()=>$$('[data-c]',box).forEach(el=>{const bar=el.dataset.c==='bar';
-    const W=Math.max(270,el.clientWidth),nar=W<560,H=nar?220:260,L=10,R=10,T=26,B=28,pw=W-L-R,ph=H-T-B,bw=pw/12;
-    const all=bar?M.flatMap(r=>[r.in,r.hd+r.out]):[...M.map(r=>r.left||0),it.min||0];const st=niceMax(Math.max(...all)*1.05/4)||1,nt=Math.max(1,Math.ceil(Math.max(...all)*1.05/st-1e-9)),ym=st*nt;
-    const X=i=>L+bw*(i+.5),Y=v=>T+ph-v/ym*ph;
-    let o=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${bar?'รับเข้าและใช้ไป':'คงเหลือสิ้นเดือน'} ${esc(it.nm)} รายเดือน ปี ${+stgY+543}">`;
-    for(let k=0;k<=nt;k++)o+=`<line x1="${L}" x2="${W-R}" y1="${Y(st*k)}" y2="${Y(st*k)}" class="${k?'gl':'base'}"/>`;
-    MS.forEach((m,i)=>{if(!nar||i%2===0)o+=`<text x="${X(i)}" y="${H-8}" class="ax" text-anchor="middle">${m}</text>`});
-    if(bar){const w=Math.min(24,bw*.36);
-      M.forEach((r,i)=>[[r.in,CIN,-1],[r.hd+r.out,COUT,1]].forEach(([v,c,d])=>{if(!v)return;const x=d<0?X(i)-w-1:X(i)+1,y=Y(v),h=T+ph-y,rr=Math.min(4,w/2,h);
-        o+=`<path d="M${x} ${T+ph}V${y+rr}q0 ${-rr} ${rr} ${-rr}H${x+w-rr}q${rr} 0 ${rr} ${rr}V${T+ph}z" fill="${c}"/>`;const t=f(v);if(t.length*7.2<=(nar?0:bw*.48))o+=`<text x="${x+w/2}" y="${y-6}" class="pv" text-anchor="middle">${t}</text>`}))}
-    else{if(it.min>0)o+=`<line x1="${L}" x2="${W-R}" y1="${Y(it.min)}" y2="${Y(it.min)}" class="lim"/><text x="${W-R}" y="${Y(it.min)-5}" class="limt" text-anchor="end">จุดสั่งซื้อ ${f(it.min)}</text>`;
-      let p='',pen=false;M.forEach((r,i)=>{if(r.left==null)return;p+=(pen?'L':'M')+X(i).toFixed(1)+' '+Y(r.left).toFixed(1);pen=true});
-      o+=`<path d="${p}" fill="none" stroke="${CIN}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;let lx=-99;
-      M.forEach((r,i)=>{if(r.left==null)return;o+=`<circle cx="${X(i)}" cy="${Y(r.left)}" r="4.5" fill="${CIN}" stroke="#fff" stroke-width="1.5"/>`;const t=f(r.left);if(X(i)-lx<t.length*8+4)return;lx=X(i);o+=`<text x="${X(i)}" y="${Y(r.left)-10}" class="pv" text-anchor="middle">${t}</text>`})}
-    o+=`<line class="xh" x1="0" x2="0" y1="${T}" y2="${T+ph}" visibility="hidden"/><rect x="0" y="0" width="${W}" height="${H}" fill="transparent" class="hit"/></svg><div class="wgtip" hidden></div>`;el.innerHTML=o;
-    const svg=$('svg',el),tip=$('.wgtip',el),xh=$('.xh',svg);
-    const show=e=>{const b=svg.getBoundingClientRect(),i=Math.max(0,Math.min(11,Math.floor(((e.clientX-b.left)*W/b.width-L)/bw))),r=M[i];if(!bar){xh.setAttribute('x1',X(i));xh.setAttribute('x2',X(i));xh.setAttribute('visibility','visible')}
-      tip.innerHTML=`<b>${MTH[i]} ${+stgY+543}</b>`+(bar?`<div><i class="sq" style="background:${CIN}"></i>รับเข้า <b class="num">${f(r.in)}</b></div><div><i class="sq" style="background:${COUT}"></i>ใช้ไป <b class="num">${f(r.hd+r.out)}</b> ${u}</div>`:`<div>คงเหลือ <b class="num">${f(r.left)}</b> ${u}</div>`);
-      tip.hidden=false;const tx=X(i)*el.clientWidth/W;tip.style.left=Math.max(0,tx+12+tip.offsetWidth>el.clientWidth?tx-tip.offsetWidth-12:tx+12)+'px'};
-    svg.addEventListener('pointermove',show);svg.addEventListener('pointerdown',show);svg.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){tip.hidden=true;xh.setAttribute('visibility','hidden')}})});
-  draw();if(window._sgRO)window._sgRO.disconnect();let w0=box.clientWidth;
-  window._sgRO=new ResizeObserver(()=>{if($('#gI')&&box.clientWidth!==w0){w0=box.clientWidth;requestAnimationFrame(draw)}});window._sgRO.observe(box)}
+  const yr=kBy==='y',ys=[...new Set([TODAY.slice(0,4),...S.stock.log.map(l=>logDay(l).slice(0,4))])].sort().reverse(),y=kMon.slice(0,4);if(!ys.includes(y))ys.push(y);
+  const all=stkOn();if(kIt&&!all.some(i=>i.id===kIt))kIt='';
+  const xs=yr?MS.map((_,i)=>y+'-'+pad(i+1)):monDays(kMon),C=[],none=[];
+  all.filter(i=>!kIt||i.id===kIt).forEach(it=>{const mv=stockMv(it),R=Object.fromEntries(xs.map(x=>[x,stockAt(it,mv,x)])),V=x=>R[x]?R[x][kVal]:null;
+    (xs.some(x=>kVal==='left'?V(x)!=null:V(x)>0)?C:none).push({it,R,V})});
+  const u=it=>esc(it.unit),lab=x=>yr?MS[+x.slice(5)-1]:thS(x);
+  $('#kSheet').innerHTML=`<div class="row kf"><label class="f">ดูแบบ<select class="in" id="kB"><option value="m">รายวันใน 1 เดือน</option><option value="y" ${yr?'selected':''}>รายเดือนทั้งปี</option></select></label>
+    ${yr?`<label class="f">ปี พ.ศ.<select class="in" id="kY">${ys.map(v=>`<option value="${v}" ${v===y?'selected':''}>${+v+543}</option>`).join('')}</select></label>`:`<label class="f">เดือน<input class="in" type="month" id="kM" value="${kMon}" max="${TODAY.slice(0,7)}"></label>`}
+    <label class="f">ค่าที่แสดง<select class="in" id="kV">${Object.entries(KV).map(([k,t])=>`<option value="${k}" ${k===kVal?'selected':''}>${t}</option>`).join('')}</select></label>
+    <label class="f">รายการ<select class="in" id="kI"><option value="">ทุกรายการ</option>${stkOpts(i=>esc(i.nm),kIt)}</select></label></div>
+    <p class="muted" style="margin:8px 0 0">${kVal==='left'?'<span class="wgbad">●</span> เหลือเท่ากับหรือต่ำกว่าจุดสั่งซื้อ · ':''}แตะหรือชี้ที่กราฟเพื่อดูค่า · ดูตัวเลขทั้งหมดที่ ตารางรายเดือน</p>
+    <div class="wgs">${C.map(({it,R,V},n)=>{const lim=kVal==='left'&&it.min>0,bad=lim?xs.filter(x=>isLow(it,V(x))):[],tot=xs.reduce((a,x)=>a+(R[x]?R[x][kVal]:0),0);
+      return `<section class="wg" data-g="${n}"><div class="wgh kh">${it.imgs[0]?`<button type="button" class="thb rs" data-gal="${it.id}" aria-label="ดูรูป ${esc(it.nm)}"><img data-img="${it.imgs[0]}" alt=""></button>`:''}<h3>${esc(it.nm)}</h3><span class="muted">${GRP[it.grp]} · ${KV[kVal]} (${u(it)})${kVal==='left'?lim?` · จุดสั่งซื้อ ${f2(it.min)}`:'':` · รวม ${f2(tot)}`}</span></div>
+        ${lim?bad.length?`<div class="wgsum bad"><b>⚠ ถึงจุดสั่งซื้อ ${bad.length} ${yr?'เดือน':'วัน'}:</b> ${bad.slice(0,6).map(lab).join(', ')}${bad.length>6?` และอีก ${bad.length-6} ${yr?'เดือน':'วัน'}`:''}</div>`:`<div class="wgsum ok">✓ ไม่มี${yr?'เดือน':'วัน'}ที่ถึงจุดสั่งซื้อ</div>`:''}<div class="wgc"></div></section>`}).join('')}</div>
+    ${none.length?`<p class="muted mt">${kVal==='left'?'ยังไม่มีประวัติ':`ไม่มี${KV[kVal]}`}ใน${yr?'ปี':'เดือน'}นี้: ${none.map(c=>`${esc(c.it.nm)} (${GRP[c.it.grp]})`).join(', ')}</p>`:''}`;
+  const on=(id,fn)=>{const e=$(id);if(e)e.onchange=()=>{if(e.value||id==='#kI'){fn(e.value);stockGraph()}}};
+  on('#kB',v=>kBy=v);on('#kM',v=>kMon=v);on('#kY',v=>{kMon=v+kMon.slice(4);if(kMon>TODAY.slice(0,7))kMon=TODAY.slice(0,7)});on('#kV',v=>kVal=v);on('#kI',v=>kIt=v);
+  $$('.kh [data-gal]').forEach(b=>b.onclick=()=>itemPics(b.dataset.gal));imgFill($('#kSheet'));
+  const draw=()=>$$('#kSheet .wg').forEach(sec=>{const {it,R,V}=C[+sec.dataset.g],lim=kVal==='left'&&it.min>0;
+    lineChart($('.wgc',sec),{t:it.nm+' '+KV[kVal],u:u(it),lo:lim?it.min:null,loT:'จุดสั่งซื้อ ',out:v=>lim&&isLow(it,v),s:[{k:'v',n:KV[kVal],c:'#4F7FE0'}]},xs,V,
+      {aria:yr?'รายเดือน':'รายวัน',tick:yr?(i,W)=>W>=560||i%2===0?MS[i]:'':null,zero:kVal==='left',head:x=>yr?MTH[+x.slice(5)-1]+' '+(+y+543):th(x),none:x=>R[x]?'':x>TODAY.slice(0,x.length)?'ยังไม่ถึง':'ยังไม่มีประวัติ'})});
+  draw();if(window._sgRO)window._sgRO.disconnect();const w=$('#kSheet .wgs');let w0=w.clientWidth;
+  window._sgRO=new ResizeObserver(()=>{if(stkTab==='graph'&&w.isConnected&&w.clientWidth!==w0){w0=w.clientWidth;requestAnimationFrame(draw)}});window._sgRO.observe(w)}
 const fmtAt=s=>{const d=new Date(s);return thS(iso(d))+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
 async function countStock(){
   const its=stkOn();

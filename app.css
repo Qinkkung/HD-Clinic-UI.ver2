@@ -857,7 +857,6 @@ body.printrep,html:has(body.printrep){background:#fff!important}
 .thb:focus-visible,.lnk:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
 .thb i{position:absolute;right:-6px;bottom:-6px;min-width:20px;height:20px;padding:0 4px;border-radius:10px;background:#183A5E;color:#fff;font:600 12px/20px 'Sarabun',sans-serif;text-align:center}
 .thb.rd{width:36px;height:36px;border-radius:50%}.thb.rd img{border-radius:50%}
-.thb.big{width:64px;height:64px}
 .nopic{width:22px;height:18px;background:#8693A1;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 18' fill='none' stroke='%23000' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M1 4h5l1.6-3h6.8L16 4h5v13H1z'/%3E%3Ccircle cx='11' cy='10' r='3.6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 18' fill='none' stroke='%23000' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M1 4h5l1.6-3h6.8L16 4h5v13H1z'/%3E%3Ccircle cx='11' cy='10' r='3.6'/%3E%3C/svg%3E") center/contain no-repeat}
 .lnk{border:0;background:none;padding:0;color:var(--pri);font-size:14px;font-weight:500;cursor:pointer;text-align:left}
 .lnk:hover{text-decoration:underline}
@@ -889,16 +888,18 @@ body.printrep,html:has(body.printrep){background:#fff!important}
 .galc{text-align:center;margin:8px 0}
 .galt{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .galt .thb{width:64px;height:64px}.galt .thb.on{border:2px solid var(--pri)}
-.stgf .f:first-child{flex:1 1 170px;max-width:360px}.stgf .f:last-child{width:120px}
-.stgh{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:14px}
-.stgn{font-size:18px}
-.stgh dl{display:flex;flex-wrap:wrap;gap:8px 28px;margin:0 0 0 auto}
-.stgh dt{font-size:14px;color:var(--ink2)}.stgh dd{margin:0;font-size:20px;font-weight:700}.stgh dd small{font-size:14px;font-weight:400;color:var(--ink2)}
-.wgleg i.sq,.wgtip i.sq{width:12px;height:12px;border-radius:2px;vertical-align:-1px}
 table.g.ro tbody tr{cursor:default}
 @media (max-width:767px){
   .actions.a4{grid-template-columns:repeat(2,minmax(0,1fr))}
   .dlg.gal .galm{height:46vh}
-  .stgh dl{margin:0;width:100%;gap:8px 20px}
   .itn{padding:4px 0}
 }
+/*b360 สต็อก: ตารางและกราฟรายเดือนแบบระบบน้ำ */
+.kn{display:flex;gap:6px;align-items:center}.kn img{width:28px;height:28px;object-fit:cover;border-radius:3px;flex:none}
+.kmon .wsr td{height:28px}
+.thb.rs{width:32px;height:32px;align-self:center}
+.kf>.f{flex:0 1 190px;min-width:0}
+.wgh.kh{align-items:center}
+.rsr .f:not(.search){min-width:0}
+@media (max-width:767px){.kf>.f{flex:1 1 calc(50% - 5px)}.rsr>.f:not(.search){flex:1 1 calc(50% - 5px);width:auto!important}.rsr>.f:nth-child(2){flex-basis:100%}.rsr>.btn{flex:1 1 100%}}
+@media print{#kM,#kPrint,.kmon~*{display:none!important}.row:has(#kPrint) .bedbtn{display:none}}
