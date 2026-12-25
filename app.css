@@ -920,3 +920,7 @@ table.g.ro tbody tr{cursor:default}
 .cnt .in::placeholder{font-size:14px;font-weight:400}
 @media (max-width:767px){.cnt .cntf .f,.cnt .cntf .seg{flex:1 1 100%}.cnt .cntf .seg button{flex:1}.cnt .wv .in{width:84px}.cnt .wrow{padding:10px 8px}.cnt .wl{font-size:15px}
   .wtabs4{gap:0}.wtabs4 button{padding:0 4px!important;font-size:14px!important;white-space:normal;line-height:1.2}}
+/*b390 แถบค้นหาและปุ่มของรายการสต็อก แถวเดียว */
+.skbar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;justify-content:space-between}.skbar .search{flex:1 1 240px;max-width:380px;min-width:0}
+.skbtn{display:flex;gap:8px}
+@media (max-width:767px){.skbar .search{flex:1 1 100%;max-width:none}.skbtn{width:100%}.skbtn .btn{flex:1 1 auto;padding:0 8px;font-size:15px;white-space:nowrap}}
