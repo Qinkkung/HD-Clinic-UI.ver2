@@ -927,8 +927,27 @@ table.g.ro tbody tr{cursor:default}
 /*b400 รูปวาดแทนรูปถ่าย · ชื่อพยาบาล แพทย์ ท้ายตารางทะเบียน */
 .thb .face{width:100%;height:100%;border-radius:50%;display:block}
 .lnk.who{white-space:nowrap}.lnk.who.has{color:var(--ink)}
-/*b410 รูปหน้าชื่อในตารางบันทึก HD · พยาบาล แพทย์ ในฟอร์ม */
+/*b410 รูปหน้าชื่อในตารางบันทึก HD */
 .ppic{flex:none;width:32px;height:32px;border-radius:50%;overflow:hidden;background:#F1F4F7;display:block}
 .ppic img,.ppic .face{width:100%;height:100%;object-fit:cover;display:block}
 .beds .ptn{padding:0;gap:6px}.beds .ppic{width:min(32px,calc(var(--rowH,32px) - 4px));height:min(32px,calc(var(--rowH,32px) - 4px))}
-.fwho{flex-wrap:nowrap}.fwho .f{flex:1 1 0;min-width:0}.fwho select{width:100%}
+
+/*b420 บันทึกการใช้บริการผ่านบัตรฯ (F10) */
+.dlg.svcd{width:min(600px,calc(100vw - 24px));max-width:none}.svcd .bd{min-height:300px}
+.svh{display:grid;grid-template-columns:180px minmax(0,1fr);gap:10px}.svh .in,.svh .in:focus{width:100%;background:#E6E9ED;color:var(--ink);font-weight:600}
+.svt{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-top:16px;font-size:19px;color:#1B3A6B;font-weight:600}
+.svt b{font-weight:700}.svf{display:inline-flex;gap:22px;align-items:center;min-height:44px;padding:0 16px;border:1px solid #64748B;border-radius:var(--r);background:#fff}
+.svp{display:inline-flex;gap:14px;align-items:center;white-space:nowrap}.svl{font-size:16px;color:var(--ink)}
+.svgo{background:#CFE8B8;border-color:#6E9A4A;color:#1F3D12;font-weight:700}.svgo:hover{background:#C0DFA4}
+.svgo[data-go=out]{background:#D5D9F2;border-color:#7380B8;color:#1F2A5C}.svgo.on{box-shadow:inset 0 2px 5px rgba(0,0,0,.25)}
+.svx{width:28px;height:28px;border:0;border-radius:4px;background:#C0392B;color:#fff;font-size:14px;font-weight:700;line-height:1;cursor:pointer;position:relative}.svx::after{content:"";position:absolute;inset:-8px}
+.svb{display:grid;grid-template-columns:auto 130px auto;gap:4px 14px;width:max-content;max-width:100%;margin:14px auto 0;font-size:17px;align-items:baseline}
+.svb span{color:#A8431F;font-weight:600}.svb b{text-align:right}.svb i{font-style:normal}.svb .tt{font-size:19px}
+.sve{display:flex;gap:12px;align-items:center;margin-top:14px}.sve>svg{flex:none}.sve span{display:block;font-size:15px;font-weight:600}.sve small{display:block;font-size:14px;color:var(--ink2);margin-top:4px}
+.svc1{display:block;min-width:170px;width:max-content;min-height:40px;line-height:38px;padding:0 12px;margin-top:4px;border:1px solid #9AA66A;border-radius:var(--r);background:#F6F7D2;color:#A8321F;font-size:20px}
+.svc1.wt{position:relative;overflow:hidden}.svc1.wt::after{content:"";position:absolute;inset:0;width:40%;background:rgba(120,140,60,.25);animation:svw 1.2s linear infinite}@keyframes svw{from{left:-40%}to{left:100%}}
+.svn{margin:14px 0 0}
+.beds tbody tr.cur td:not(.gov){box-shadow:inset 0 0 0 99px rgba(86,140,196,.22)}
+@media (max-width:560px){.svh{grid-template-columns:1fr}.svt{font-size:18px}.svf{gap:14px;padding:0 12px}}
+@media (prefers-reduced-motion:reduce){.svc1.wt::after{animation:none;width:100%}}
+@media (max-width:767px){.f10{display:none}}
