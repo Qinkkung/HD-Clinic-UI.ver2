@@ -129,7 +129,7 @@ const addCnt0=v=>{const k=v.stock;if(!k||!k.items||k.l47)return;k.l47=1;const lo
   CNT0.forEach(([nm,unit],j)=>{if(!k.items.some(i=>!i.off&&i.nm===nm))k.items.push({id:'c'+pad(j+1),nm,unit,min:0,lots:[],kind:/Dialyzer/.test(nm)?'dz':'',use:/Bloodline/.test(nm)&&!k.items.some(i=>i.id==='bl')?1:0})})};
 /* รูปตั้งต้นของรายการสต็อก: ไฟล์ stock/<เลข>.jpg (ใหญ่) และ stock/<เลข>t.jpg (เล็ก) เลขแรก = อันดับในใบนับ ทุกเครื่องเห็นเหมือนกัน
    ใส่ให้ครั้งเดียวต่อรูป เฉพาะรายการที่ยังไม่มีรูป ลบหรือเปลี่ยนรูปแล้วไม่ใส่กลับ เพิ่มรูป: วางไฟล์แล้วเติมที่นี่ เช่น 12:['12','12-2'] */
-const PIC0={20:['20']};
+const PIC0={20:['20']},PICV=2; /* เปลี่ยนไฟล์รูปเดิม ให้เพิ่มเลข PICV */
 const addPic0=v=>{const k=v.stock;if(!k||!k.items)return;k.pic0=k.pic0||{};Object.entries(PIC0).forEach(([n,L])=>{if(k.pic0[n])return;const i=k.items.find(x=>!x.off&&x.nm===CNT0[n-1][0]);if(!i)return;k.pic0[n]=1;if(!i.imgs.length)i.imgs=L.map(x=>'stk:'+x)})};
 /* ใช้ต่อการฟอก 1 ครั้ง: ชุดสายส่งเลือด เข็มฟอก ตัดทุกครั้ง, ตัวกรองตัดเมื่อ new dialyzer = Y ตามที่เลือก, น้ำยาให้แต่ละหน่วยตั้งเอง */
 const USE0={bl:1,nd:1};
@@ -268,7 +268,7 @@ let imgDb=null;
 const imgOpen=()=>imgDb||(imgDb=new Promise((ok,no)=>{const r=indexedDB.open('hd2img',1);r.onupgradeneeded=()=>r.result.createObjectStore('img');r.onsuccess=()=>ok(r.result);r.onerror=()=>{imgDb=null;no(r.error)}}));
 const imgTx=async(mode,fn)=>{const db=await imgOpen();return new Promise((ok,no)=>{const t=db.transaction('img',mode),q=fn(t.objectStore('img'));t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>no(t.error)})};
 const imgStk=id=>/^stk:/.test(id);
-const imgGet=async id=>imgStk(id)?{f:`stock/${id.slice(4)}.jpg`,t:`stock/${id.slice(4)}t.jpg`}:imgMem[id]||(imgMem[id]=await imgTx('readonly',o=>o.get(id)).catch(()=>null)||undefined);
+const imgGet=async id=>imgStk(id)?{f:`stock/${id.slice(4)}.jpg?v=${PICV}`,t:`stock/${id.slice(4)}t.jpg?v=${PICV}`}:imgMem[id]||(imgMem[id]=await imgTx('readonly',o=>o.get(id)).catch(()=>null)||undefined);
 const imgPut=async(id,v)=>{await imgTx('readwrite',o=>o.put(v,id));imgMem[id]=v};
 const imgDel=async id=>{delete imgMem[id];await imgTx('readwrite',o=>o.delete(id)).catch(()=>{})};
 const imgRefs=d=>[...(d.stock?.items||[]).flatMap(i=>i.imgs||[]),...Object.values(d.pts||{}).map(p=>p.img).filter(Boolean)].filter(id=>!imgStk(id));
