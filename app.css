@@ -1017,3 +1017,7 @@ table.g.ro tbody tr{cursor:default}
 @media screen and (max-width:767px){.kms td.n{text-align:center}.cnth .btn{padding:0 8px;min-width:0}.cnth td,.cnth th{padding-left:4px;padding-right:4px;font-size:13px}}
 @media print{#wAlert{display:none!important}}
 @media screen and (max-width:767px){.cnth table{width:100%}.cnth td,.cnth th{overflow-wrap:anywhere}.cnth .btn{padding:0 4px;font-size:14px}}
+/*b490 วันที่นับเลือกได้ · นำเข้ารายชื่อสินค้า */
+.cnt .wtop{grid-template-columns:minmax(0,220px) minmax(0,320px)}.xl{max-height:42vh;overflow:auto}.xl .olr{cursor:pointer}.xl input{width:18px;height:18px;flex:none;accent-color:var(--pri)}
+@media screen and (max-width:767px){.cnt .wtop{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.cnt .wtop label:last-child{grid-column:auto}}
+@media screen and (max-width:767px){.skbtn:has(#sX){display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}.skbtn #sX,.skbtn #sBk{padding:0 6px}.skbtn #sAdd{grid-column:1/-1}}
