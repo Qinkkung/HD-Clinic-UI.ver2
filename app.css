@@ -952,3 +952,8 @@ table.g.ro tbody tr{cursor:default}
 @media (prefers-reduced-motion:reduce){.svc1.wt::after{animation:none;width:100%}}
 @media (max-width:767px){.f10{display:none}}
 .svb em{grid-column:1/-1;font-style:normal;font-size:15px;color:var(--ink2);padding-left:12px;overflow-wrap:anywhere}.svb small{font-size:14px;color:var(--ink2);white-space:nowrap}
+
+/*b430 ส่งได้ เขียว ยังไม่ส่ง แดง · แจ้งแก้ไขยอด */
+.rad label.sY,.sYt{color:#1B6E3E;font-weight:700}.rad label.sN,.sNt{color:#B3261E;font-weight:700}
+.rad label.sY input{accent-color:#1B6E3E}.rad label.sN input{accent-color:#B3261E}
+.svch{margin-top:14px}.chkb{margin-bottom:10px}.missl{margin:0;padding-left:22px;color:#B3261E;font-weight:700;font-size:17px}

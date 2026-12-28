@@ -346,6 +346,10 @@ document.addEventListener('change',async e=>{const sl=e.target.closest('select[d
    ต่อเครื่อง EDC จริง: window.HD_EDC = async ({hcode,hn,cid,name,date,in,out,hd,epo,total}) => ({appr:'เลขที่เครื่องปริ้น'}) ไม่สำเร็จให้ throw
    ยังไม่ได้ต่อ EDC: ไม่ใส่เลขให้ บอกว่ายังไม่ได้ต่อ */
 const svcOf=(hn,d)=>(S.svc=S.svc||{})[hn+'|'+d]||null;
+/* ยอดตอนนี้ (c = claimOf) ต่างจากยอดที่ทำ F10 ไว้หรือไม่ ไม่ต่างคืน null */
+const svcDiff=(hn,d,c)=>{const s=svcOf(hn,d),a=s?.edc&&s.amt;return a&&(a.hd!==c.hd||a.epo!==c.esa||(a.lab||0)!==c.lab)?{from:a,to:c,appr:s.appr||''}:null};
+const svcDiffT=x=>(x.from.hd!==x.to.hd&&(!x.from.hd||!x.to.hd)?`ค่า HD <b>${x.from.hd?'เบิก':'ไม่เบิก'}</b> → <b>${x.to.hd?'เบิก':'ไม่เบิก'}</b><br>`:'')+`ยอดรวม <b class="num">${money(x.from.total)}</b> → <b class="num">${money(x.to.total)}</b> บาท`;
+const svcDiffH=x=>x.appr?`<b>ยอดไม่ตรงกับที่ได้ Approve Code แล้ว</b><br>${svcDiffT(x)}<br>เลข <b class="num">${esc(x.appr)}</b> ยังเป็นของยอดเดิม`:`<b>แก้ไขยอดเบิกแล้ว</b><br>${svcDiffT(x)}<br>กด ${F10T()} อีกครั้งเพื่อใช้ยอดใหม่`;
 const svcSrc=i=>{const u=S.beds.findIndex(b=>b&&b.pi===i);if(u>=0)return S.beds[u];return S.recs.filter(r=>r.pi===i&&r.date===TODAY).at(-1)||null};
 const hms=(t,s)=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())+(s?':'+pad(d.getSeconds()):'')};
 const F10T=()=>innerWidth<768?'<b>อ่านบัตร</b>':'<b>F10</b>';
@@ -380,15 +384,17 @@ async function readCard(){
 function svcPaint(i,form){
   const p=pt(i);
   if(!form){if(!setDirty)route();return}
+  $('#topArea [name=claim]:checked')?.onchange?.();
   const src=svcSrc(i);if($('#fNameBox')&&S.cur===i)$('#fNameBox').classList.toggle('gov',green($('#topArea').dataset.right||p.right,p.hn,src?.date));
   $$('.beds tbody tr').forEach(tr=>{const b=S.beds[+tr.dataset.u];if(b&&b.pi===i)$('td.nm',tr).classList.toggle('gov',green(b.right||p.right,p.hn,b.date))})}
 function svcDialog(i,src,cid,form){
-  const p=pt(i),date=src.date,key=p.hn+'|'+date;S.svc=S.svc||{};let fin,view='',err='',lock=false;
+  const p=pt(i),date=src.date,key=p.hn+'|'+date;S.svc=S.svc||{};let view='',err='',lock=false,chg=null;
   const v=()=>S.svc[key]||{},put=o=>{S.svc[key]={...v(),...o};save()};if(cid)put({cid});
-  const amt=()=>{if(v().appr&&v().amt)return v().amt;const f=form&&$('#topArea .form')?{...src,...readForm($('#topArea'))}:{...src,right:src.right||p.right},c=claimOf(f);
+  const amt=live=>{if(!live&&v().appr&&v().amt)return v().amt;const f=form&&$('#topArea .form')?{...src,...readForm($('#topArea'))}:{...src,right:src.right||p.right},c=claimOf(f);
     return {hd:c.hd,epo:c.esa,lab:c.lab,total:c.total,claim:!!f.claim,drugs:(f.drugs||[]).filter(d=>num(d.q)>0).map(d=>({d:d.d,q:num(d.q)}))}};
   /* ขั้นตอนเมื่อเปิดด้วย F10 */
-  const start=()=>{const s=v();return !s.in?'in':!s.out?'out':s.edc?'done':'edc'};
+  const diff=()=>{const a=amt(true);return svcDiff(p.hn,date,{hd:a.hd,esa:a.epo,lab:a.lab,total:a.total})};
+  const start=()=>{const s=v();return !s.in?'in':!s.out?'out':!s.edc||(!s.appr&&diff())?'edc':s.edc==='zero'?'zero':'done'};
   const bill=()=>{const a=amt();return `<div class="svb"><span>HD</span><b class="num">${money(a.hd)}</b><i>บ.${a.claim===false?' <small>เลือกไม่เบิก</small>':''}</i><span>EPO</span><b class="num">${money(a.epo)}</b><i>บ.</i>${(a.drugs||[]).map(d=>`<em>${esc(d.d)} × ${d.q}</em>`).join('')}${a.lab?`<span>LABS</span><b class="num">${money(a.lab)}</b><i>บ.</i>`:''}<span>รวม</span><b class="num tt">${money(a.total)}</b><i>บ.</i></div>`};
   const x=k=>`<button type="button" class="svx" data-x="${k}" aria-label="ลบเวลา${k==='in'?'เข้า':'ออก'}" title="ลบเวลา${k==='in'?'เข้า':'ออก'}">✕</button>`;
   return ask({title:'บันทึกการใช้บริการผ่านบัตรฯ',cls:'svcd',body:'<div id="svB"></div>',buttons:[{label:'ปิด/ไม่บันทึก',value:null,cancel:true}],
@@ -400,22 +406,26 @@ function svcDialog(i,src,cid,form){
             :view==='out'?`<button type="button" class="btn svgo" data-go="out">ออก/เสร็จ</button><span class="svp">${dt}<b class="num">${hms(s.in)}</b>${x('in')}</span><span class="svp">-<span class="svf"><b class="num" id="svN">00:00</b></span></span>`
             :`<span class="svl">รับบริการ</span><span class="svp">${dt}<b class="num">${hms(s.in)}</b></span><span class="svp">-<b class="num">${hms(s.out)}</b>${busy?'':x('out')}</span>`}</div>
           ${view.startsWith('in')?'':bill()}
-          ${['edc','done','zero'].includes(view)?`<div class="sve">${edcPic}<div aria-live="polite">${s.appr?`<span>Approve Code</span><b class="num svc1">${esc(s.appr)}</b>`:busy?'<span>กำลังติดต่อเครื่อง EDC</span><b class="svc1 wt"></b><small>ดูที่เครื่อง EDC เลือก ใช้สิทธิจ่ายตรง สิทธิตนเองและครอบครัว แล้วสอดบัตรประชาชน</small>':view==='zero'?'<span>ไม่มียอดเบิก</span><small>จึงไม่ติดต่อเครื่อง EDC และไม่มี Approve Code ถ้าจะเบิก ให้เลือก <b>เบิก</b> ในฟอร์มก่อน แล้วกด '+F10T()+' อีกครั้ง</small>':err?`<span>เครื่อง EDC ไม่สำเร็จ</span><small class="badt">${esc(err)} กด ${F10T()} เพื่อติดต่ออีกครั้ง</small>`:'<span>Approve Code</span><small><b>ยังไม่ได้ต่อเครื่อง EDC</b> เลขจะขึ้นตรงนี้เมื่อเชื่อมต่อแล้ว</small>'}</div></div>`:''}
+          ${chg?`<div class="${chg.appr?'bad':'warn'} svch" role="status">${chg.appr?svcDiffH(chg):`<b>แก้ไขยอดเบิกแล้ว</b><br>${svcDiffT(chg)}`}</div>`:''}
+          ${['edc','done','zero'].includes(view)?`<div class="sve">${edcPic}<div aria-live="polite">${s.appr?`<span>Approve Code</span><b class="num svc1">${esc(s.appr)}</b>`:busy?'<span>กำลังติดต่อเครื่อง EDC</span><b class="svc1 wt"></b><small>ดูที่เครื่อง EDC เลือก ใช้สิทธิจ่ายตรง สิทธิตนเองและครอบครัว แล้วสอดบัตรประชาชน</small>':view==='zero'?'<span>ไม่มียอดเบิก</span><small>ทำครบแล้ว ชื่อเป็นสีเขียว ไม่ต้องติดต่อเครื่อง EDC และไม่มี Approve Code ถ้าจะเบิก ให้เลือก <b>เบิก</b> ในฟอร์มก่อน แล้วกด '+F10T()+' อีกครั้ง</small>':err?`<span>เครื่อง EDC ไม่สำเร็จ</span><small class="badt">${esc(err)} กด ${F10T()} เพื่อติดต่ออีกครั้ง</small>`:'<span>Approve Code</span><small><b>ยังไม่ได้ต่อเครื่อง EDC</b> เลขจะขึ้นตรงนี้เมื่อเชื่อมต่อแล้ว</small>'}</div></div>`:''}
           ${view==='in2'?`<p class="muted svn">บันทึกเวลาเข้าแล้ว ฟอกเสร็จแล้วกด ${F10T()} อีกครั้ง</p>`:''}`;
         const g=$('.svgo',B);if(g){g.focus();g.onclick=()=>{if(lock)return;lock=true;const t=new Date(),k=g.dataset.go;put({[k]:t.toISOString()});if(k==='out'){lock=false;return edc()}$('#svN',B).textContent=hms(t,1);g.classList.add('on');setTimeout(()=>{lock=false;view='in2';draw()},900)}}
         else $('.ft .btn',ov).focus();
         $$('.svx',B).forEach(b=>b.onclick=async()=>{const k=b.dataset.x,s=v();
           if(!await confirmBox('ลบเวลา'+(k==='in'?'เข้า':'ออก'),`ลบเวลา <b class="num">${hms(s[k])}</b> ของ <b>${esc(p.name)}</b>?${s.appr?`<div class="bad mt2">Approve Code <b class="num">${esc(s.appr)}</b> จะหายจากระบบนี้ด้วย แต่ไม่ได้ยกเลิกรายการที่เครื่อง EDC</div>`:''}`,'ลบ',true))return draw();
           const n={...v()};delete n[k];if(k==='out'){['appr','edc','amt'].forEach(q=>delete n[q]);delete S.card[key];S.recs.forEach(r=>{if(r.pi===i&&r.date===date){delete r.appr;r.card=false}})}
-          S.svc[key]=n;save();err='';view=k;draw()})};
-      const edc=async()=>{if(edcBusy.has(key))return;const a=amt();err='';if(!(a.total>0)){view='zero';return draw()}edcBusy.add(key);view='edc';draw();const s=v();
-        const ok=(appr)=>{put({amt:a,edc:appr?'ok':'none',...(appr?{appr}:{})});S.card[key]={at:new Date().toISOString(),cid:s.cid||p.cid||'',from:DEV()};S.recs.forEach(r=>{if(r.pi===i&&r.date===date){r.card=true;if(appr)r.appr=appr}});save()};
+          S.svc[key]=n;save();err='';chg=null;view=k;draw()})};
+      const edc=async()=>{if(edcBusy.has(key))return;const a=amt();chg=diff()||chg;err='';
+        const mark=o=>{put(o);S.card[key]={at:new Date().toISOString(),cid:v().cid||p.cid||'',from:DEV()};S.recs.forEach(r=>{if(r.pi===i&&r.date===date){r.card=true;if(o.appr)r.appr=o.appr}});save()};
+        if(!(a.total>0)){mark({amt:a,edc:'zero'});view='zero';return draw()}
+        edcBusy.add(key);view='edc';draw();const s=v();
+        const ok=appr=>mark({amt:a,edc:appr?'ok':'none',...(appr?{appr}:{})});
         try{if(typeof window.HD_EDC==='function'){const r=await window.HD_EDC({hcode:S.hcode,hn:p.hn,cid:s.cid||p.cid||'',name:p.name,date,in:s.in,out:s.out,hd:a.hd,epo:a.epo,total:a.total});const n=String(r?.appr||'').trim();if(!n)throw Error('ไม่ได้รับ Approve Code');ok(n)}
           else{await new Promise(r=>setTimeout(r,1500));ok('')}}
         catch(e){err=e?.message||'ติดต่อเครื่องไม่ได้'}
         edcBusy.delete(key);if(!err)view='done';draw();if(!ov.isConnected)svcPaint(i,!!$('#topArea .form'))};
       svcUI={next(){if(lock||$$('.ov').at(-1)!==ov)return;if(view==='in2'){view='out';draw()}else if((view==='edc'&&err)||(view==='done'&&!v().appr&&typeof window.HD_EDC==='function'))edc()}};
-      view=start();if(view==='edc'){if(edcBusy.has(key))draw();else edc()}else if(view==='done'&&!v().appr&&typeof window.HD_EDC==='function')edc();else draw()}}).finally(()=>{svcUI=null})}
+      view=start();if(v().appr)chg=diff();if(view==='edc'){if(edcBusy.has(key))draw();else edc()}else if(view==='done'&&!v().appr&&typeof window.HD_EDC==='function')edc();else draw()}}).finally(()=>{svcUI=null})}
 addEventListener('keydown',e=>{if(e.key!=='F10'||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||!/^#(hd|reg)/.test(location.hash))return;e.preventDefault();if(!e.repeat)readCard()});
 /* ปุ่มย้อนกลับของเบราว์เซอร์ห้ามไว้ไม่ได้: ค่าที่กรอกค้างถูกเก็บไว้แล้ว แจ้งให้รู้ */
 addEventListener('hashchange',()=>{const w=!$('.ov')&&fDirty()?fOpen.who:'';route();
@@ -477,7 +487,7 @@ function renderBeds(){
     <th class="gH">fx</th><th class="gH">nd</th><th class="gH">bfr</th><th class="gH">uf</th><th class="gH">vt</th><th class="gH">vc</th><th class="gH">erp</th>
     <th>พยาบาล</th><th>แพทย์</th><th class="c">สิทธิ์</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
   <div class="bedfoot">
-    <div><div class="muted">ใช้รหัสนี้ กับรายการใหม่</div><div class="rad"><label><input type="radio" name="defS" value="Y" ${S.defSend==='Y'?'checked':''}>ส่งได้</label><label><input type="radio" name="defS" value="N" ${S.defSend==='N'?'checked':''}>ยังไม่ส่ง</label></div></div>
+    <div><div class="muted">ใช้รหัสนี้ กับรายการใหม่</div><div class="rad"><label class="sY"><input type="radio" name="defS" value="Y" ${S.defSend==='Y'?'checked':''}>ส่งได้</label><label class="sN"><input type="radio" name="defS" value="N" ${S.defSend==='N'?'checked':''}>ยังไม่ส่ง</label></div></div>
     <div class="sumbox"><span>ผู้ป่วย ที่รับไว้<b class="num">${inBeds}</b> ราย</span><span>จำหน่ายแล้ววันนี้<b class="num">${done}</b> ราย</span><span>รวมบริการ<b class="num">${S.recs.length}</b> ราย</span></div>
   </div>
 `;
@@ -634,11 +644,11 @@ function openForm({bed,recId}){
   </div>
   <div style="display:flex;flex-direction:column;gap:10px">
     <div class="right"><button type="button" class="rbar" id="rBtn" style="--rc:${rc}" title="กดเพื่อเปลี่ยนสิทธิ์">ใช้สิทธิ์ <span class="rbig" id="rCode">${x.right}</span> <span id="rTxt">${RTS[x.right]}</span><span class="chev">▾</span></button><button type="button" class="acc" id="aBtn" title="กดเพื่อเปลี่ยนบัญชี">บัญชี <span class="rt X" style="background:#555" id="aCode">${x.acc}</span> <span id="aTxt">${ACC[x.acc]||''}</span><span class="chev">▾</span></button></div>
-    <div class="sendsel"><div class="rad"><label><input type="radio" name="send" value="Y" ${x.send!=='N'?'checked':''}>ส่งได้</label><label><input type="radio" name="send" value="N" ${x.send==='N'?'checked':''}>ยังไม่ส่ง</label></div><button type="button" class="btn" id="fCancel">ยกเลิก</button><button type="button" class="btn pri" id="fSave">บันทึก</button></div>
+    <div class="sendsel"><div class="rad"><label class="sY"><input type="radio" name="send" value="Y" ${x.send!=='N'?'checked':''}>ส่งได้</label><label class="sN"><input type="radio" name="send" value="N" ${x.send==='N'?'checked':''}>ยังไม่ส่ง</label></div><button type="button" class="btn" id="fCancel">ยกเลิก</button><button type="button" class="btn pri" id="fSave">บันทึก</button></div>
     ${x.reason&&(x.st==='fix')?`<div class="bad"><b>ไม่ผ่านจากผลตอบรับ:</b> ${esc(x.reason)}</div>`:''}
     <div class="money hd"><div class="mh">HD <span class="muted" style="font-weight:500" id="feeR">อัตรา ${f.fee==null?'ยังไม่ตั้ง':Number(f.fee).toLocaleString()}</span><span class="amt">รวม <span id="mHd" class="num"></span> บาท</span></div>
       <div class="mb"><div class="row"><div class="rad"><label><input type="radio" name="claim" value="1" ${x.claim?'checked':''}>เบิก</label><label><input type="radio" name="claim" value="0" ${!x.claim?'checked':''}>ไม่เบิก</label></div>
-        <span style="margin-left:auto">ค่าฟอก <b class="claimv num" id="feeV">${f.fee==null?'ยังไม่ตั้ง':Number(f.fee).toLocaleString()}</b> บาท</span></div></div></div>
+        <span style="margin-left:auto">ค่าฟอก <b class="claimv num" id="feeV">${f.fee==null?'ยังไม่ตั้ง':Number(f.fee).toLocaleString()}</b> บาท</span></div><div id="svNote" role="status"></div></div></div>
     <div class="money esa"><div class="mh">ESA / EPO<span class="amt">รวม <span id="mEsa" class="num"></span> บาท</span></div>
       <div class="mb"><div id="drugs"></div><div class="row"><button type="button" class="btn sm" id="addDrug">+ บวกยา</button><span class="muted" id="esaWk"></span></div></div></div>
     <div class="money lab"><div class="mh">LABS<span class="amt">ค่า LABS <span id="mLab" class="num"></span> บาท</span></div>
@@ -669,6 +679,7 @@ function openForm({bed,recId}){
       drawDrugs();drawLabs();
       const calc=()=>{x.claim=$('[name=claim]:checked',ov).value==='1';const c=claimOf(x);
         $('#feeV',ov).classList.toggle('on',x.claim);$('#mHd',ov).textContent=money(c.hd);$('#mEsa',ov).textContent=money(c.esa);$('#mLab',ov).textContent=money(c.lab);$('#mTot',ov).textContent=money(c.total);
+        {const q=svcDiff(pt(x.pi).hn,x.date,c);$('#svNote',ov).innerHTML=q?`<div class="${q.appr?'bad':'warn'} mt2">${svcDiffH(q)}</div>`:''}
         const a=mins($('#tS',ov).value),b=mins($('#tE',ov).value);const d=$('#dur',ov);
         $('#dE',ov).value=$('#tE',ov).value||ov.dataset.dis?th(x.date):'/ /';
         if(a!=null&&b!=null){const m=b-a;
@@ -722,8 +733,20 @@ async function saveForm(ov,{bed,recId}){
       buttons:[{label:'บันทึกต่อ',value:true},{label:'กลับไปใส่ Spec Cond',cls:'pri',value:false,cancel:true}]});
     if(!go){$('.ftabs [data-p=HD]',ov).click();$('#spec',ov).focus();return}
   }
+  const cur=bed!=null?S.beds[bed]:S.recs.find(q=>q.id===recId);
+  /* ส่งได้ = ต้องครบ แล้วย้ายไปบันทึกรวม ขาดอะไรบอกให้รู้ */
+  const miss=[[!tS,'เวลารับ','tS'],[!tE,'เวลาจำหน่าย','tE']].filter(q=>q[0]);
+  if(send==='Y'&&miss.length){
+    const a=await ask({title:'ยังส่งไม่ได้',body:`<p style="margin:0 0 6px"><b>${esc(pt(cur.pi).name)}</b> ยังขาด</p><ul class="missl">${miss.map(q=>`<li>${q[1]}</li>`).join('')}</ul><p class="muted mt2" style="margin-bottom:0">ถ้ายังฟอกไม่เสร็จ ให้เลือก บันทึกเป็นยังไม่ส่ง ชื่อจะอยู่ในตารางเตียงต่อ</p>`,
+      buttons:[{label:'บันทึกเป็นยังไม่ส่ง',value:'N'},{label:'กลับไปกรอก',cls:'pri',value:null,cancel:true}]});
+    if(a!=='N'){const e=$('#'+miss[0][2],ov);e.scrollIntoView({block:'center'});e.focus();return}
+    const n=$('[name=send][value=N]',ov);n.checked=true;n.dispatchEvent(new Event('change',{bubbles:true}));return saveForm(ov,{bed,recId})}
+  const nx={...cur,...readForm(ov)},nhn=pt(cur.pi).hn,nrt=nx.right||pt(cur.pi).right,q=svcDiff(nhn,cur.date,claimOf({...nx,right:nrt})),chk=[];
+  if(q)chk.push(svcDiffH(q));
+  else if(send==='Y'&&nrt==='C'&&!green('C',nhn,cur.date,cur))chk.push(`<b>ยังไม่ได้บันทึกผ่านบัตร</b> กด ${F10T()} ก่อนส่ง`);
+  if(send==='Y'&&(nx.drugs||[]).length&&nx.hct==null)chk.push('<b>มียา ESA แต่ไม่มีค่า Hct</b> ส่งแล้วอาจไม่ผ่าน');
   const tot=$('#mTot',ov).textContent;
-  const ok=await ask({title:'บันทึกการฟอก',body:`<table class="g" style="margin-bottom:10px"><tr><th>เวลา</th><td class="num">${tS||'-'} – ${tE||'ยังไม่จำหน่าย'}</td></tr><tr><th>รวมเบิก</th><td class="num">${tot} บาท</td></tr><tr><th>ส่ง</th><td>${send==='Y'?'ส่งได้':'ยังไม่ส่ง'}</td></tr></table>
+  const ok=await ask({title:'บันทึกการฟอก',body:`<table class="g" style="margin-bottom:10px"><tr><th>เวลา</th><td class="num">${tS||'-'} – ${tE||'ยังไม่จำหน่าย'}</td></tr><tr><th>รวมเบิก</th><td class="num">${tot} บาท</td></tr><tr><th>ส่ง</th><td>${send==='Y'?'<b class="sYt">ส่งได้</b>':'<b class="sNt">ยังไม่ส่ง</b>'}</td></tr></table>${chk.map(c=>`<div class="bad chkb">${c}</div>`).join('')}
     <div class="warn">ค่า HD และ EPO จะเบิกได้ตามที่เรียกเก็บ แต่ไม่เกินอัตราที่กำหนด ค่ารักษาจะถูกปรับตามเกณฑ์โดยไม่มีการแจ้งเตือน ถ้าต้องการแก้ไขหลังส่ง ให้ใช้ระบบอุทธรณ์</div>
     ${tE?'<p class="muted mt2">มีเวลาจำหน่ายแล้ว ชื่อจะย้ายจากตารางเตียงไปที่ <b>บันทึกรวม</b>'+(send==='N'?' ยังไม่ส่งเบิก เปิดกรอกต่อได้โดยกด <b>E</b> ที่นั่น':'')+'</p>':'<p class="muted mt2">ยังไม่มีเวลาจำหน่าย ชื่อจะอยู่ในตารางเตียงต่อ</p>'}`,
     buttons:[{label:'กลับไปแก้ไข',value:false,cancel:true},{label:'บันทึก',cls:'pri',value:true}]});
@@ -733,6 +756,8 @@ async function saveForm(ov,{bed,recId}){
   const base=isBed?S.beds[u]:S.recs.find(x=>x.id===recId);
   const x=base;
   const dk=drKey(x,bed),hn=pt(x.pi).hn;
+  /* แก้ยอดหลังทำ F10 และยังไม่มี Approve Code: ชื่อกลับเป็นสีขาวจนกว่าจะกด F10 ใหม่ */
+  if(q&&!q.appr)delete S.card[hn+'|'+x.date];
   Object.assign(x,readForm(ov),{form:true,card:!!S.card[hn+'|'+x.date]});
   if(x.hct!=null&&$('#hctBox .big',ov)&&(!S.hct[hn]||S.hct[hn].d<=x.hctD))S.hct[hn]={v:x.hct,d:x.hctD};
   drPut(dk);const sv=svcOf(hn,x.date);if(sv?.appr)x.appr=sv.appr;
