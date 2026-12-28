@@ -1069,3 +1069,9 @@ button.kc{cursor:pointer}button.kc:hover{background:#EBF5FA}
 .skpo.on,.skpo:hover{background:#D9EDF6}.skpl .empty{border:0}.skps{display:block;font-size:13px;color:var(--ink2)}.skps:empty{display:none}
 .iss label:has(#oQ),.iss label:has(#pQ){position:sticky;top:45px;z-index:1;background:#fff;padding:6px 0}
 @media (min-width:768px){.kf .f:has(.skpb){flex:0 1 360px;max-width:none}}
+
+/*b540 กล่องรับของเข้า เบิกออก กว้างขึ้นบนแท็บเล็ตและคอม · เบิกออกเรียงรายการ 2 คอลัมน์ */
+@media (min-width:768px){.dlg.rcv{width:min(880px,calc(100vw - 32px));max-width:none}.dlg.isw{width:min(1160px,calc(100vw - 32px));max-width:none}
+  .rcv .bd,.isw .bd{padding:20px 24px}.rcv .bd{min-height:min(480px,58vh)}.rcv .skpl{max-height:min(420px,46vh)}.rcv .two2{gap:16px}.rcv .mt2{margin-top:14px}
+  .isw .ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.isw .olr{border-top:1px solid var(--line);margin-top:-1px}.isw .olr:nth-child(odd){border-right:1px solid var(--line)}.isw .ol .empty{grid-column:1/-1}}
+@media (max-width:767px){.rcv .row.two2:has(#mF){display:grid;grid-template-columns:minmax(0,1fr);gap:8px}}

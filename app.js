@@ -2014,12 +2014,11 @@ const stkLog=(type,lines,by,ref)=>{localStorage.setItem('hd2By:'+S.hcode,by);S.s
 async function receiveStock(){
   const its=stkOn();if(!its.length)return info('ยังไม่มีรายการ','เพิ่มที่แท็บ จัดการรายการ ก่อน');
   let pk;const itOf=()=>its.find(i=>i.id===pk.value);
-  const v=await ask({title:'รับของเข้า',body:`<div class="f"><label class="fl" for="mI">รายการ *</label><div id="mIb"></div></div>
+  const v=await ask({title:'รับของเข้า',cls:'mid rcv',body:`<div class="f"><label class="fl" for="mI">รายการ *</label><div id="mIb"></div></div>
     <div class="row mt2 two2"><label class="f">จำนวน *<input class="in num" id="mQ" inputmode="numeric" autocomplete="off"></label><label class="f">รับจาก *<select class="in" id="mR">${optL(MIN_FROM)}</select></label></div>
     <div class="row mt2 two2"><label class="f">เลขล็อต *<input class="in" id="mL" autocomplete="off" maxlength="40"></label><label class="f">วันหมดอายุ *<input class="in" type="date" id="mE"></label></div>
     <label class="mnl hide" id="mNw"><input type="checkbox" id="mN"> บนกล่องไม่มีเลขล็อตหรือวันหมดอายุ</label>
-    <label class="f mt2">ชื่อผู้ขาย หรือเลขที่ใบส่งของ (ถ้ามี)<input class="in" id="mF" maxlength="100"></label>
-    <label class="f mt2">ผู้ทำรายการ *${staffSel('mB')}</label><div id="mErr" class="mt2"></div>`,
+    <div class="row mt2 two2"><label class="f">ชื่อผู้ขาย หรือเลขที่ใบส่งของ (ถ้ามี)<input class="in" id="mF" maxlength="100"></label><label class="f">ผู้ทำรายการ *${staffSel('mB')}</label></div><div id="mErr" class="mt2"></div>`,
     buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'บันทึก',cls:'pri',value:o=>({it:itOf(o),q:cntInt($('#mQ',o).value),why:$('#mR',o).value,ref:$('#mF',o).value.trim(),by:$('#mB',o).value.trim(),lot:$('#mL',o).value.trim(),exp:$('#mE',o).value}),
       check:o=>{const by=$('#mB',o).value.trim(),no=$('#mN',o).checked,l=$('#mL',o).value.trim(),x=$('#mE',o).value;
         const e=!itOf()?['mI','เลือกรายการ']:!(cntInt($('#mQ',o).value)>0)?['mQ','กรอกจำนวนเป็นตัวเลขจำนวนเต็ม']:!l&&!no?['mL','กรอกเลขล็อต']:!x&&!no?['mE','กรอกวันหมดอายุ']:x&&x<TODAY?['mE','ของหมดอายุแล้ว รับเข้าไม่ได้']:!by||by==='__new'?['mB','เลือกผู้ทำรายการ']:null;
@@ -2038,7 +2037,7 @@ async function issueStock(){
   const lotsOf=i=>{const L=fefo(i,why==='หมดอายุ'?l=>l.exp&&!lotOk(l):OUTX.includes(why)?undefined:lotOk);return K[i.id]?L.filter(l=>l===K[i.id]):L},av=i=>lotsOf(i).reduce((a,l)=>a+l.q,0);
   const on=()=>its.filter(i=>String(Q[i.id]??'').trim()&&cntInt(Q[i.id])!==0),lt=l=>`${l.lot?'ล็อต '+esc(l.lot):'ไม่ระบุล็อต'}${l.exp?' หมดอายุ '+th(l.exp):''}`;
   let fin;const quit=async()=>{if(!on().length||await confirmBox('ยังไม่ได้บันทึก','ทิ้งจำนวนที่กรอกไว้หรือไม่','ทิ้ง',true))fin(null)};
-  const v=await ask({title:'เบิกออก',cls:'mid iss',body:`<div class="row two2"><label class="f">เหตุผล *<select class="in" id="mR"><optgroup label="เบิกใช้">${optL(OUTU)}</optgroup><optgroup label="เอาออกจากคลัง">${optL(OUTX)}</optgroup></select></label><label class="f">ผู้ทำรายการ *${staffSel('mB')}</label></div>
+  const v=await ask({title:'เบิกออก',cls:'mid iss isw',body:`<div class="row two2"><label class="f">เหตุผล *<select class="in" id="mR"><optgroup label="เบิกใช้">${optL(OUTU)}</optgroup><optgroup label="เอาออกจากคลัง">${optL(OUTX)}</optgroup></select></label><label class="f">ผู้ทำรายการ *${staffSel('mB')}</label></div>
     <label class="f mt2">ค้นหารายการ<input class="in" id="oQ" placeholder="พิมพ์ชื่อรายการ" autocomplete="off"></label>
     <div id="oL" class="ol mt2"></div><div id="mErr" class="mt2" aria-live="polite"></div>`,
     buttons:[{label:'ยกเลิก',check:()=>{quit();return false}},{label:'บันทึก',cls:'pri',value:o=>({by:$('#mB',o).value.trim(),L:on().map(i=>({i,q:cntInt(Q[i.id]),plan:lotPlan(lotsOf(i),cntInt(Q[i.id]))}))}),
