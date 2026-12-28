@@ -1063,15 +1063,17 @@ button.kc{cursor:pointer}button.kc:hover{background:#EBF5FA}
 
 /*b530 ช่องเลือกรายการสต็อกแบบพิมพ์ค้นหา · ช่องค้นหาในกล่องเบิกออกติดอยู่ด้านบนตอนเลื่อน */
 .skpb{position:relative}.skpb .in{width:100%;text-overflow:ellipsis;padding-right:32px;background-image:linear-gradient(45deg,transparent 50%,#4A5866 50%),linear-gradient(-45deg,transparent 50%,#4A5866 50%);background-size:6px 6px;background-position:right 17px center,right 11px center;background-repeat:no-repeat}
-.skpl{position:relative;margin-top:4px;max-height:min(300px,42vh);overflow:auto;background:#fff;border:1px solid var(--field);border-radius:var(--r);overscroll-behavior:contain}
-.kf .skpl{position:absolute;left:0;right:0;top:100%;z-index:30;box-shadow:0 8px 20px rgba(0,0,0,.18)}
+.skpl{position:absolute;left:0;right:0;top:44px;z-index:1;box-shadow:0 8px 20px rgba(0,0,0,.18);max-height:min(300px,42vh);overflow:auto;background:#fff;border:1px solid var(--field);border-radius:var(--r);overscroll-behavior:contain}
+.kf .skpl{z-index:30}
 .skpl .olg{position:sticky;top:0;font-size:14px;padding:4px 12px;z-index:1}.skpo{padding:8px 12px;min-height:44px;border-top:1px solid var(--line2);cursor:pointer;overflow-wrap:anywhere}.skpo b{display:block;font-weight:600;font-size:15px}.skpo small{font-size:13px;color:var(--ink2)}
 .skpo.on,.skpo:hover{background:#D9EDF6}.skpl .empty{border:0}.skps{display:block;font-size:13px;color:var(--ink2)}.skps:empty{display:none}
-.iss label:has(#oQ),.iss label:has(#pQ){position:sticky;top:45px;z-index:1;background:#fff;padding:6px 0}
+.iss label:has(#pQ){position:sticky;top:45px;z-index:1;background:#fff;padding:6px 0}
 @media (min-width:768px){.kf .f:has(.skpb){flex:0 1 360px;max-width:none}}
 
-/*b540 กล่องรับของเข้า เบิกออก กว้างขึ้นบนแท็บเล็ตและคอม · เบิกออกเรียงรายการ 2 คอลัมน์ */
-@media (min-width:768px){.dlg.rcv{width:min(880px,calc(100vw - 32px));max-width:none}.dlg.isw{width:min(1160px,calc(100vw - 32px));max-width:none}
-  .rcv .bd,.isw .bd{padding:20px 24px}.rcv .bd{min-height:min(480px,58vh)}.rcv .skpl{max-height:min(420px,46vh)}.rcv .two2{gap:16px}.rcv .mt2{margin-top:14px}
-  .isw .ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.isw .olr{border-top:1px solid var(--line);margin-top:-1px}.isw .olr:nth-child(odd){border-right:1px solid var(--line)}.isw .ol .empty{grid-column:1/-1}}
+/*b540 กล่องรับของเข้า เบิกออก กว้างขึ้นบนแท็บเล็ตและคอม · เบิกออกเห็นเฉพาะรายการที่เลือก */
+@media (min-width:768px){.dlg.rcv{width:min(880px,calc(100vw - 32px));max-width:none}.dlg.isw{width:min(1000px,calc(100vw - 32px));max-width:none}
+  .rcv .bd,.isw .bd{padding:20px 24px}.rcv .bd,.isw .bd{min-height:min(500px,62vh)}.rcv .skpl{max-height:min(380px,44vh)}.rcv .two2{gap:16px}.rcv .mt2{margin-top:14px}
+}
 @media (max-width:767px){.rcv .row.two2:has(#mF){display:grid;grid-template-columns:minmax(0,1fr);gap:8px}}
+.isw .ol{margin-top:16px}.isw .olq .in{width:84px}.isw .olq .in::placeholder{font-size:14px}.olx{flex:none;color:#B93B2E}.isw [data-ok]{margin-top:6px}
+@media (max-width:767px){.rcv .bd,.isw .bd{min-height:66vh}.isw .olr{flex-wrap:wrap}.isw .oln{flex:1 0 100%}.isw .olq{flex:1 1 0;min-width:0}.isw .olq .in{flex:1 1 0;width:0;min-width:0}}

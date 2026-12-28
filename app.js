@@ -1992,18 +1992,19 @@ async function xlsxRows(buf){
     out.push(G(x,'row').map(r=>{const row=[];G(r,'c').forEach(c=>{const L=(c.getAttribute('r')||'').replace(/\d+/g,'');let ci=0;for(const ch of L)ci=ci*26+ch.charCodeAt(0)-64;ci=L?ci-1:row.length;
       const t=c.getAttribute('t'),vv=G(c,'v')[0];row[ci]=t==='s'?ss[+vv?.textContent]??'':t==='inlineStr'?tx(c):vv?vv.textContent:''});return row}))}
   if(!out.length)throw bad();return out}
-/* ช่องเลือกรายการสต็อกแบบพิมพ์ค้นหา (ใช้แทน dropdown): แตะแล้วเห็นทุกรายการแยกหมวด พิมพ์ชื่อหรือรหัสเพื่อกรอง ลูกศรขึ้นลง + Enter เลือกได้
-   sub(i) = บรรทัดเล็กใต้ชื่อ · all = ข้อความตัวเลือก "ทุกรายการ" (ค่าว่าง) · พิมพ์ค้างไว้โดยไม่เลือก = กลับเป็นค่าเดิม */
-function pickBox(host,{id,its,value='',all='',sub=i=>esc(i.unit),auto=false,onPick}){let v=value,h=-1,L=[];const nm=()=>v?its.find(i=>i.id===v)?.nm||'':all;
+/* ช่องเลือกรายการสต็อกแบบพิมพ์ค้นหา (ใช้แทน dropdown): แตะหรือพิมพ์แล้วรายการจึงขึ้น (ลอยทับ ไม่ดันช่องอื่น) แยกหมวด ลูกศรขึ้นลง + Enter เลือกได้
+   sub(i) = บรรทัดเล็กใต้ชื่อ · its เป็นฟังก์ชันได้ · top = รหัสที่ขึ้นหมวด เบิกบ่อย · clear = เลือกแล้วล้างช่อง · all = ข้อความตัวเลือก "ทุกรายการ" (ค่าว่าง) · พิมพ์ค้างไว้โดยไม่เลือก = กลับเป็นค่าเดิม */
+function pickBox(host,{id,its,value='',all='',sub=i=>esc(i.unit),auto=false,clear=false,top,onPick}){let v=value,h=-1,L=[];const A=()=>typeof its==='function'?its():its,nm=()=>v?A().find(i=>i.id===v)?.nm||'':all;
   host.classList.add('skpb');host.innerHTML=`<input class="in" id="${id}" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="${id}L" autocomplete="off" placeholder="พิมพ์ชื่อหรือรหัสเพื่อค้นหา" ${auto?'autofocus':''}><div class="skpl hide" id="${id}L" role="listbox"></div><small class="skps"></small>`;
-  const x=$('input',host),P=$('.skpl',host),show=()=>{x.value=nm();const i=its.find(i=>i.id===v);$('.skps',host).innerHTML=i&&!all?sub(i):''};
+  const x=$('input',host),P=$('.skpl',host),show=()=>{x.value=nm();const i=A().find(i=>i.id===v);$('.skps',host).innerHTML=i&&!all?sub(i):''};
   const close=()=>{P.classList.add('hide');x.setAttribute('aria-expanded','false');x.removeAttribute('aria-activedescendant')};
   const hi=n=>{h=n;$$('[data-pk]',P).forEach((e,k)=>{const on=k===n;e.classList.toggle('on',on);e.setAttribute('aria-selected',on);if(on){x.setAttribute('aria-activedescendant',e.id);const t=e.offsetTop,b=t+e.offsetHeight;if(t<P.scrollTop+30)P.scrollTop=t-30;else if(b>P.scrollTop+P.clientHeight)P.scrollTop=b-P.clientHeight}})};
-  const list=q0=>{const q=nmKey(q0),M=its.filter(i=>!q||nmKey(i.nm).includes(q)||nmKey(i.code).includes(q));L=[...(all&&!q?['']:[]),...M.map(i=>i.id)];let n=0;const op=(k,t,s)=>`<div class="skpo" role="option" id="${id}o${n++}" data-pk="${k}"><b>${t}</b>${s?`<small>${s}</small>`:''}</div>`;
-    P.innerHTML=(all&&!q?op('',esc(all)):'')+Object.entries(GRP).map(([g,t])=>{const G=M.filter(i=>i.grp===g);return G.length?`<div class="olg">${t}</div>`+G.map(i=>op(i.id,esc(i.nm),sub(i))).join(''):''}).join('')||'<div class="empty">ไม่พบรายการนี้</div>';
+  const list=q0=>{const q=nmKey(q0),M=A().filter(i=>!q||nmKey(i.nm).includes(q)||nmKey(i.code).includes(q)),F=q||!top?[]:top().map(k=>M.find(i=>i.id===k)).filter(Boolean);L=[];
+    const op=(k,t,s)=>`<div class="skpo" role="option" id="${id}o${L.push(k)-1}" data-pk="${k}"><b>${t}</b>${s?`<small>${s}</small>`:''}</div>`,sec=(t,G)=>G.length?`<div class="olg">${t}</div>`+G.map(i=>op(i.id,esc(i.nm),sub(i))).join(''):'';
+    P.innerHTML=(all&&!q?op('',esc(all)):'')+sec('เบิกบ่อย',F)+Object.entries(GRP).map(([g,t])=>sec(t,M.filter(i=>i.grp===g&&!F.includes(i)))).join('');if(!L.length)P.innerHTML='<div class="empty">ไม่พบรายการนี้</div>';
     P.classList.remove('hide');x.setAttribute('aria-expanded','true');P.scrollTop=0;x.removeAttribute('aria-activedescendant');hi(q?(L.length?0:-1):L.indexOf(v))};
-  const pick=k=>{v=k;show();close();onPick&&onPick(k)},open=()=>!P.classList.contains('hide');
-  x.onfocus=()=>{x.select();list('')};x.onclick=()=>{if(!open()){x.select();list('')}};x.oninput=()=>list(x.value);x.onblur=()=>{show();close()};
+  const pick=k=>{v=clear?'':k;show();close();onPick&&onPick(k)},open=()=>!P.classList.contains('hide');
+  x.onfocus=()=>x.select();x.onclick=()=>{if(!open()){x.select();list('')}};x.oninput=()=>list(x.value);x.onblur=()=>{show();close()};
   x.onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!open())return list('');if(L.length)hi((h+(e.key==='ArrowDown'?1:h<0?0:-1)+L.length)%L.length)}
     else if(e.key==='Enter'&&open()){e.preventDefault();e.stopPropagation();if(h>=0)pick(L[h])}else if(e.key==='Escape'&&open()){e.stopPropagation();show();close()}};
   P.onmousedown=e=>e.preventDefault();P.onclick=e=>{const o=e.target.closest('[data-pk]');if(o)pick(o.dataset.pk)};show();return {get value(){return v}}}
@@ -2028,39 +2029,39 @@ async function receiveStock(){
   if(l)l.q+=v.q;else it.lots.push({lot:v.lot,exp:v.exp,q:v.q});
   stkLog('รับเข้า ('+v.why+')',[{id:it.id,q:v.q,lots:[{lot:v.lot,exp:v.exp,q:v.q}]}],v.by,v.ref);
 }
-/* เบิกออก: ใส่จำนวนหลายรายการแล้วบันทึกครั้งเดียว ไม่ถามคนไข้ (ของที่ใช้กับคนไข้ตัดจากบันทึก HD เอง)
-   รายการที่เบิกบ่อยใน 60 วันอยู่บนสุด · ตัดแบบ FEFO หรือเลือกล็อตเองในแถว · ของหมดอายุออกได้เฉพาะเหตุผล OUTX */
+/* เบิกออก: ค้นหาแล้วเลือก รายการลงมาอยู่ด้านล่างให้ใส่จำนวน ทำซ้ำได้หลายรายการแล้วบันทึกครั้งเดียว ไม่ถามคนไข้ (ของที่ใช้กับคนไข้ตัดจากบันทึก HD เอง)
+   เบิกบ่อยใน 60 วันขึ้นก่อน · ตัดแบบ FEFO หรือเลือกล็อตเองในแถว · ของหมดอายุออกได้เฉพาะเหตุผล OUTX */
 async function issueStock(){
   const n60=Date.now()-60*864e5,fq={};S.stock.log.forEach(l=>{if(/^เบิกออก/.test(l.type)&&+new Date(l.at)>n60)l.lines.forEach(x=>fq[x.id]=(fq[x.id]||0)+1)});
-  const its=stkOn().filter(i=>qOf(i)>0).sort((a,b)=>(fq[b.id]||0)-(fq[a.id]||0));if(!its.length)return info('ยังไม่มีของให้เบิก','รับของเข้า หรือนับสต็อกก่อน');
-  const Q={},K={};let why=OUTU[0];
+  const its=stkOn().filter(i=>qOf(i)>0),often=its.filter(i=>fq[i.id]).sort((a,b)=>fq[b.id]-fq[a.id]).slice(0,6).map(i=>i.id);if(!its.length)return info('ยังไม่มีของให้เบิก','รับของเข้า หรือนับสต็อกก่อน');
+  const Q={},K={};let why=OUTU[0],C=[]; /* C = รายการที่เลือกแล้ว */
   const lotsOf=i=>{const L=fefo(i,why==='หมดอายุ'?l=>l.exp&&!lotOk(l):OUTX.includes(why)?undefined:lotOk);return K[i.id]?L.filter(l=>l===K[i.id]):L},av=i=>lotsOf(i).reduce((a,l)=>a+l.q,0);
-  const on=()=>its.filter(i=>String(Q[i.id]??'').trim()&&cntInt(Q[i.id])!==0),lt=l=>`${l.lot?'ล็อต '+esc(l.lot):'ไม่ระบุล็อต'}${l.exp?' หมดอายุ '+th(l.exp):''}`;
-  let fin;const quit=async()=>{if(!on().length||await confirmBox('ยังไม่ได้บันทึก','ทิ้งจำนวนที่กรอกไว้หรือไม่','ทิ้ง',true))fin(null)};
+  const free=i=>{const k=K[i.id];delete K[i.id];const L=lotsOf(i);if(k)K[i.id]=k;return L},lt=l=>`${l.lot?'ล็อต '+esc(l.lot):'ไม่ระบุล็อต'}${l.exp?' หมดอายุ '+th(l.exp):''}`;
+  let fin;const quit=async()=>{if(!C.length||await confirmBox('ยังไม่ได้บันทึก','ทิ้งรายการที่เลือกไว้หรือไม่','ทิ้ง',true))fin(null)};
   const v=await ask({title:'เบิกออก',cls:'mid iss isw',body:`<div class="row two2"><label class="f">เหตุผล *<select class="in" id="mR"><optgroup label="เบิกใช้">${optL(OUTU)}</optgroup><optgroup label="เอาออกจากคลัง">${optL(OUTX)}</optgroup></select></label><label class="f">ผู้ทำรายการ *${staffSel('mB')}</label></div>
-    <label class="f mt2">ค้นหารายการ<input class="in" id="oQ" placeholder="พิมพ์ชื่อรายการ" autocomplete="off"></label>
-    <div id="oL" class="ol mt2"></div><div id="mErr" class="mt2" aria-live="polite"></div>`,
-    buttons:[{label:'ยกเลิก',check:()=>{quit();return false}},{label:'บันทึก',cls:'pri',value:o=>({by:$('#mB',o).value.trim(),L:on().map(i=>({i,q:cntInt(Q[i.id]),plan:lotPlan(lotsOf(i),cntInt(Q[i.id]))}))}),
-      check:o=>{const L=on(),by=$('#mB',o).value.trim(),bad=L.find(i=>cntInt(Q[i.id])==null||cntInt(Q[i.id])>av(i));
-        const e=!L.length?'ใส่จำนวนอย่างน้อย 1 รายการ':bad?(cntInt(Q[bad.id])==null?`${bad.nm}: ใส่เป็นตัวเลขจำนวนเต็ม`:`${bad.nm}: เบิกได้ไม่เกิน ${av(bad)} ${bad.unit}`):!by||by==='__new'?'เลือกผู้ทำรายการ':'';
+    <div class="f mt2"><label class="fl" for="oQ">เพิ่มรายการที่จะเบิก *</label><div id="oQb"></div></div>
+    <div id="oL" class="ol"></div><div id="mErr" class="mt2" aria-live="polite"></div>`,
+    buttons:[{label:'ยกเลิก',check:()=>{quit();return false}},{label:'บันทึก',cls:'pri',value:o=>({by:$('#mB',o).value.trim(),L:C.map(i=>({i,q:cntInt(Q[i.id]),plan:lotPlan(lotsOf(i),cntInt(Q[i.id]))}))}),
+      check:o=>{const by=$('#mB',o).value.trim(),bad=C.find(i=>{const q=cntInt(Q[i.id]);return !(q>0)||q>av(i)}),q=bad&&cntInt(Q[bad.id]);
+        const e=!C.length?'เลือกรายการที่จะเบิกก่อน':bad?(!av(bad)?`${bad.nm}: ${why==='หมดอายุ'?'ไม่มีของหมดอายุ':'ไม่มีของให้เบิก'} เอาออกหรือเปลี่ยนเหตุผล`:!(q>0)?`${bad.nm}: ใส่จำนวน`:`${bad.nm}: เบิกได้ไม่เกิน ${av(bad)} ${bad.unit}`):!by||by==='__new'?'เลือกผู้ทำรายการ':'';
         $('#mErr',o).innerHTML=e?`<div class="bad">${esc(e)}</div>`:'';
-        if(e){if(bad){$('#oQ',o).value='';list(o);$(`[data-o="${bad.id}"]`,o).focus()}else if(L.length)$('#mB',o).focus()}return !e}}],
+        if(e)(!C.length?$('#oQ',o):bad?$(`[data-o="${bad.id}"]`,o):$('#mB',o)).focus();return !e}}],
     onOpen:(o,done)=>{fin=done;enterNext(o);o.addEventListener('keydown',e=>{if(e.key==='Escape')quit()});
-      $('#mR',o).onchange=e=>{why=e.target.value;for(const i of its){if(K[i.id]&&!fefo(i,why==='หมดอายุ'?l=>l.exp&&!lotOk(l):OUTX.includes(why)?undefined:lotOk).includes(K[i.id]))delete K[i.id];if(!av(i))delete Q[i.id]}list(o)};
-      $('#oQ',o).oninput=()=>list(o);list(o)}});
-  function row(o,i){const r=$(`[data-or="${i.id}"]`,o),q=cntInt(Q[i.id]),m=av(i),t=String(Q[i.id]??'').trim(),bad=!!t&&(q==null||q>m),x=qOf(i)-m;
+      $('#mR',o).onchange=e=>{why=e.target.value;C.forEach(i=>{if(K[i.id]&&!free(i).includes(K[i.id]))delete K[i.id]});list(o)};
+      pickBox($('#oQb',o),{id:'oQ',its:()=>its.filter(i=>free(i).length),top:()=>often,auto:true,clear:true,sub:i=>`มี ${free(i).reduce((a,l)=>a+l.q,0)} ${esc(i.unit)}${C.includes(i)?' · เลือกแล้ว':''}`,
+        onPick:k=>{const i=its.find(x=>x.id===k);if(!C.includes(i)){C.push(i);list(o)}$('#mErr',o).innerHTML='';const x=$(`[data-o="${k}"]`,o);x.focus();x.select();x.scrollIntoView({block:'nearest'})}});list(o)}});
+  function row(o,i){const r=$(`[data-or="${i.id}"]`,o),q=cntInt(Q[i.id]),m=av(i),t=String(Q[i.id]??'').trim(),bad=!m||!!t&&(q==null||q>m),x=qOf(i)-m;
     r.classList.toggle('on',q>0&&!bad);$('[data-o]',r).style.borderColor=bad?'var(--danger)':'';
-    $('[data-om]',r).innerHTML=`${K[i.id]?'ล็อตนี้มี':'มี'} <b class="num">${m}</b> ${esc(i.unit)}${!K[i.id]&&x>0&&!OUTX.includes(why)?` <span class="cdn">· หมดอายุ ${x}</span>`:''}${bad?` <b class="cdn">· ${q==null?'ใส่เป็นตัวเลขจำนวนเต็ม':'เกินที่มี'}</b>`:''}`;
-    $('[data-op]',r).innerHTML=q>0&&!bad&&!K[i.id]&&i.lots.some(l=>l.q>0&&(l.lot||l.exp))?'ตัด '+lotPlan(lotsOf(i),q).map(p=>`${lt(p.l)} <b class="num">(${p.q})</b>`).join(', '):'';
-    const sl=$('[data-ok]',r);if(sl)sl.classList.toggle('hide',!(q>0));
-    const n=on().length;$('.ft .pri',o).textContent=n?`บันทึก ${n} รายการ`:'บันทึก'}
-  function list(o){const k0=nmKey($('#oQ',o).value),L=its.filter(i=>{const k=K[i.id];delete K[i.id];const a=av(i);if(k)K[i.id]=k;return a>0&&(!k0||nmKey(i.nm).includes(k0)||nmKey(i.code).includes(k0))});
-    const kl=i=>{const k=K[i.id];delete K[i.id];const A=lotsOf(i);if(k)K[i.id]=k;return A};
-    $('#oL',o).innerHTML=L.map(i=>{const A=kl(i);return `<div class="olr" data-or="${i.id}"><div class="oln"><b>${esc(i.nm)}</b><small data-om></small><small data-op></small>${A.length>1?`<select class="in hide" data-ok aria-label="ล็อตของ ${esc(i.nm)}"><option value="">ล็อตที่หมดอายุก่อน</option>${A.map((l,n)=>`<option value="${n}" ${K[i.id]===l?'selected':''}>${lt(l)} · มี ${l.q}</option>`).join('')}</select>`:''}</div>
-      <div class="olq"><button type="button" class="btn" data-d="-1" tabindex="-1" aria-label="ลด ${esc(i.nm)}">−</button><input class="in num" data-o="${i.id}" value="${esc(Q[i.id]??'')}" inputmode="numeric" autocomplete="off" aria-label="จำนวน ${esc(i.nm)}"><button type="button" class="btn" data-d="1" tabindex="-1" aria-label="เพิ่ม ${esc(i.nm)}">+</button></div></div>`}).join('')||`<div class="empty">${k0?'ไม่พบรายการนี้':why==='หมดอายุ'?'ไม่มีของหมดอายุ':'ไม่มีของให้เบิก'}</div>`;
-    if(!L.length){const n=on().length;$('.ft .pri',o).textContent=n?`บันทึก ${n} รายการ`:'บันทึก'}
-    L.forEach(i=>{const r=$(`[data-or="${i.id}"]`,o),x=$('[data-o]',r),A=kl(i);x.oninput=()=>{Q[i.id]=x.value;row(o,i)};
+    $('[data-om]',r).innerHTML=`${K[i.id]?'ล็อตนี้มี':'มี'} <b class="num">${m}</b> ${esc(i.unit)}${!K[i.id]&&x>0&&!OUTX.includes(why)?` <span class="cdn">· หมดอายุ ${x}</span>`:''}${t&&bad?` <b class="cdn">· ${q==null?'ใส่เป็นตัวเลขจำนวนเต็ม':'เกินที่มี'}</b>`:''}`;
+    $('[data-op]',r).innerHTML=q>0&&!bad&&!K[i.id]&&i.lots.some(l=>l.q>0&&(l.lot||l.exp))?'ตัด '+lotPlan(lotsOf(i),q).map(p=>`${lt(p.l)} <b class="num">(${p.q})</b>`).join(', '):''}
+  function list(o){$('.ft .pri',o).textContent=C.length?`บันทึก ${C.length} รายการ`:'บันทึก';
+    $('#oL',o).innerHTML=C.map(i=>{const A=free(i);return `<div class="olr" data-or="${i.id}"><div class="oln"><b>${esc(i.nm)}</b><small data-om></small><small data-op></small>${A.length>1?`<select class="in" data-ok aria-label="ล็อตของ ${esc(i.nm)}"><option value="">ล็อตที่หมดอายุก่อน</option>${A.map((l,n)=>`<option value="${n}" ${K[i.id]===l?'selected':''}>${lt(l)} · มี ${l.q}</option>`).join('')}</select>`:''}</div>
+      <div class="olq"><button type="button" class="btn" data-d="-1" tabindex="-1" aria-label="ลด ${esc(i.nm)}">−</button><input class="in num" data-o="${i.id}" value="${esc(Q[i.id]??'')}" inputmode="numeric" autocomplete="off" placeholder="จำนวน" aria-label="จำนวน ${esc(i.nm)}"><button type="button" class="btn" data-d="1" tabindex="-1" aria-label="เพิ่ม ${esc(i.nm)}">+</button></div><button type="button" class="btn olx" data-x tabindex="-1" aria-label="เอา ${esc(i.nm)} ออก">เอาออก</button></div>`}).join('')||'<div class="empty">ยังไม่ได้เลือกรายการ</div>';
+    C.forEach(i=>{const r=$(`[data-or="${i.id}"]`,o),x=$('[data-o]',r),A=free(i);x.oninput=()=>{Q[i.id]=x.value;row(o,i)};
+      /* Enter ที่จำนวน = กลับไปช่องค้นหา เพิ่มรายการถัดไปได้เลย */
+      x.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();$('#oQ',o).focus()}};
       $$('[data-d]',r).forEach(b=>b.onclick=()=>{const n=Math.max(0,Math.min(av(i),(cntInt(x.value)||0)+ +b.dataset.d));x.value=n||'';Q[i.id]=x.value;row(o,i)});
+      $('[data-x]',r).onclick=()=>{C=C.filter(y=>y!==i);delete Q[i.id];delete K[i.id];list(o)};
       const sl=$('[data-ok]',r);if(sl)sl.onchange=()=>{if(sl.value==='')delete K[i.id];else K[i.id]=A[+sl.value];row(o,i)};row(o,i)})}
   if(!v)return;
   stkLog('เบิกออก ('+why+')',v.L.map(x=>({id:x.i.id,q:-x.q,lots:lotCut(x.plan)})),v.by);
