@@ -1070,10 +1070,10 @@ button.kc{cursor:pointer}button.kc:hover{background:#EBF5FA}
 .iss label:has(#pQ){position:sticky;top:45px;z-index:1;background:#fff;padding:6px 0}
 @media (min-width:768px){.kf .f:has(.skpb){flex:0 1 360px;max-width:none}}
 
-/*b540 กล่องรับของเข้า เบิกออก กว้างขึ้นบนแท็บเล็ตและคอม · เบิกออกเห็นเฉพาะรายการที่เลือก */
-@media (min-width:768px){.dlg.rcv{width:min(880px,calc(100vw - 32px));max-width:none}.dlg.isw{width:min(1000px,calc(100vw - 32px));max-width:none}
-  .rcv .bd,.isw .bd{padding:20px 24px}.rcv .bd,.isw .bd{min-height:min(500px,62vh)}.rcv .skpl{max-height:min(380px,44vh)}.rcv .two2{gap:16px}.rcv .mt2{margin-top:14px}
+/*b540 กล่องรับของเข้า เบิกออก กว้างขึ้นบนแท็บเล็ตและคอม · เบิกออกวางช่องเหมือนกัน */
+@media (min-width:768px){.dlg.rcv{width:min(880px,calc(100vw - 32px));max-width:none}
+  .rcv .bd{padding:20px 24px}.rcv .bd{min-height:min(500px,62vh)}.rcv .skpl{max-height:min(380px,44vh)}.rcv .two2{gap:16px}.rcv .mt2{margin-top:14px}
 }
-@media (max-width:767px){.rcv .row.two2:has(#mF){display:grid;grid-template-columns:minmax(0,1fr);gap:8px}}
-.isw .ol{margin-top:16px}.isw .olq .in{width:84px}.isw .olq .in::placeholder{font-size:14px}.olx{flex:none;color:#B93B2E}.isw [data-ok]{margin-top:6px}
-@media (max-width:767px){.rcv .bd,.isw .bd{min-height:66vh}.isw .olr{flex-wrap:wrap}.isw .oln{flex:1 0 100%}.isw .olq{flex:1 1 0;min-width:0}.isw .olq .in{flex:1 1 0;width:0;min-width:0}}
+@media (max-width:767px){.rcv .row.two2:has(#mF),.rcv .row.two2:has(#oK){display:grid;grid-template-columns:minmax(0,1fr);gap:8px}}
+.oup{display:block;margin-top:6px;font-size:14px;color:var(--ink2)}.oup:empty{display:none}.olx{flex:none;color:#B93B2E}
+@media (max-width:767px){.rcv .bd{min-height:66vh}}
