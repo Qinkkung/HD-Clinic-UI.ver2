@@ -973,3 +973,19 @@ table.g.ro tbody tr{cursor:default}
 .cpend .cntc{width:100%}.cpend .cntc th:first-child{width:100%}
 @media (max-width:767px){.cpend .cntc th,.cpend .cntc td{padding-left:5px;padding-right:5px;font-size:14px}.cpend .two2{flex-wrap:wrap}.wtabs5 button{font-size:13px!important;padding:0 2px!important;min-width:0}}
 @media (max-width:767px){.cnth th:nth-child(3),.cnth td:nth-child(3){display:none}.cnth td,.cnth th{padding-left:5px;padding-right:5px;font-size:14px}}
+/*b460 รับเข้า-เบิกออก · แจ้งเตือน · Stock Card · เหตุผลปรับยอด */
+.nbd{display:inline-block;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#B93B2E;color:#fff;font:600 12px/20px 'Sarabun',sans-serif;text-align:center;margin-left:4px;vertical-align:1px}
+.skf{flex-wrap:nowrap}.skf button{white-space:nowrap}.skf .al.low b,.skf .al.near b{color:#8A4B00}.skf .al.exp b{color:#B93B2E}.skf button.on b{color:#fff!important}
+.ksg{display:inline-flex;margin-bottom:12px}
+.mvb{display:flex;gap:10px}.mvb .btn{min-width:140px}
+.g .cnm small,.cntt .cnm small{display:block;font-size:13px;color:var(--ink2)}.mvt td{vertical-align:top}.mvt .cnm,.stc .cnm{white-space:normal;overflow-wrap:anywhere}
+.mvp{background:#F1F5F9;border:1px solid var(--line);border-radius:var(--r);padding:8px 12px;font-size:15px}
+.mnl{display:flex;gap:8px;align-items:center;margin-top:8px;min-height:32px;cursor:pointer}.mnl.hide{display:none}.mnl input{width:18px;height:18px;accent-color:var(--pri)}
+.stc h3{font-size:16px;margin:14px 0 6px}.stc table{width:100%}.stcb{max-height:46vh;overflow:auto}.stcb th{position:sticky;top:0}
+.stc .stcb th:nth-child(2){width:100%}
+.cpend .r1 td{border-bottom:0}.cpend .r2 td{border-top:0;padding-bottom:8px}.cpend .r2 label{display:flex;gap:8px;align-items:center;font-size:14px;white-space:nowrap}.cpend .r2 select{flex:0 1 300px;min-width:0}.pal{max-width:380px}
+@media (max-width:767px){.skf{width:100%;display:grid;grid-template-columns:1fr 1fr;overflow:hidden}.skf button{border:0!important;box-shadow:0 0 0 .5px var(--line);font-size:15px;min-width:0;padding:0 4px}
+  #mvS button:first-child{grid-column:1/-1}.mvb .btn{flex:1;min-width:0}.ksg{display:flex}.ksg button{flex:1}
+  .mvt td,.mvt th,.stc td,.stc th{padding-left:5px;padding-right:5px;font-size:14px}.nbd{margin-left:2px}}
+@media print{.ksg{display:none!important}}
+@media (max-width:767px){.mvt th:nth-child(4),.mvt td:nth-child(4){width:64px}.mvt td:nth-child(2){white-space:normal}.mvt td:first-child{white-space:normal;width:52px}}

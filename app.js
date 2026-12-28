@@ -459,10 +459,10 @@ function route(){
   if(p==='home'){$('#pageTtl').textContent='หน่วยไตเทียม';renderHome()}
   else if(p==='reg'){$('#pageTtl').textContent='ทะเบียนผู้ป่วย';if(PT_EDIT&&t==='p'&&regPt!=null&&D.P[regPt])renderPt();else renderReg()}
   else if(p==='set'){$('#pageTtl').textContent='ตั้งค่า';renderSet(t)}
-  else if(p==='stock'){$('#pageTtl').textContent='สต็อก';stkTab=['count','mon','graph','items'].includes(t)?t:'list';renderStock()}
+  else if(p==='stock'){$('#pageTtl').textContent='สต็อก';stkTab=['move','count','mon','graph','items'].includes(t)?t:'list';renderStock()}
   else if(p==='water'){$('#pageTtl').textContent='ระบบน้ำ';wDay=wGoToday?TODAY:null;wGoToday=false;renderWater()}
   else{$('#pageTtl').textContent='หน่วยไตเทียม';tabHD=['cur','sum','xfer'].includes(t)?t:'cur';renderHD()}
-  waterAlert(p);
+  waterAlert(p);stkBadge();
   toTop();
 }
 
@@ -787,7 +787,7 @@ function stockUse(rec,why){
   S.stock.items.forEach(i=>{if(!i.off&&i.kind!=='esa'&&i.kind!=='dz')add(i.id,num(i.use)||0)});
   const lines=[];
   Object.entries(need).forEach(([id,q])=>{const it=S.stock.items.find(i=>i.id===id);if(!it)return;let left=q;
-    it.lots.sort((a,b)=>a.exp.localeCompare(b.exp)).forEach(l=>{const t=Math.min(l.q,left);l.q-=t;left-=t});lines.push({id,q:-q,...(left>0?{short:left}:{})})}); /* short = ใช้จริงแต่ในระบบไม่มีของให้ตัด */
+    const P=lotPlan(fefo(it,lotOk),q);left-=P.reduce((a,x)=>a+x.q,0);const lots=lotCut(P);lines.push({id,q:-q,...(lots.length?{lots}:{}),...(left>0?{short:left}:{})})}); /* short = ใช้จริงแต่ในระบบไม่มีของให้ตัด */
   if(lines.length)S.stock.log.unshift({at:new Date().toISOString(),type:why,lines,by:'HN '+pt(rec.pi).hn,from:DEV()});
 }
 
@@ -1554,18 +1554,32 @@ const stkInfo=it=>{const L=it.lots.filter(l=>l.q>0);const good=L.filter(l=>!l.ex
   const left=nx?Math.round((new Date(nx.exp)-new Date(TODAY))/864e5):null;
   const st=!it.lots.length&&!S.stock.log.some(l=>l.lines.some(x=>x.id===it.id))?['na','–','ยังไม่เคยนับ']:ready<=0?['no','✕','หมด']:ready<=it.min?['lo','⚠','ใกล้หมด ควรสั่งซื้อ']:['ok','✓','เพียงพอ'];
   const ex=!L.length?['na','–','ไม่มีของ']:!nx?['na','–','ไม่ได้ใส่วันหมดอายุ']:left<0?['no','✕','มีของหมดอายุ']:left<=EXPN?['lo','⚠',`ใกล้หมดอายุ เหลือ ${left} วัน`]:['ok','✓','ไม่ใกล้หมดอายุ'];
-  return {ready,expired,unk,nx,st,ex}};
+  const lim=iso(new Date(+new Date(TODAY)+EXPN*864e5)),near=sum(good.filter(l=>l.exp&&l.exp<=lim));
+  return {ready,expired,unk,nx,st,ex,near}};
 const stkTag=([c,i,t])=>`<span class="sk ${c}"><span aria-hidden="true">${i}</span> ${t}</span>`;
+let stkF='',mvF='',mvN=50;
 let stkTab='list',kMon=TODAY.slice(0,7),kBy='m',kVal='left',kIt='';
 /* รายการที่ใช้งานอยู่ เรียงตามส่วน (ลบแล้ว = off เก็บไว้ให้ประวัติเก่าอ่านชื่อได้) */
 const stkOn=()=>Object.keys(GRP).flatMap(g=>S.stock.items.filter(i=>i.grp===g&&!i.off));
 const stkOpts=(label,sel)=>Object.entries(GRP).map(([g,n])=>{const L=stkOn().filter(i=>i.grp===g);return L.length?`<optgroup label="${n}">${L.map(i=>`<option value="${i.id}" ${i.id===sel?'selected':''}>${label(i)}</option>`).join('')}</optgroup>`:''}).join('');
 /* แท็บอยู่ใน hash ด้วย (#stock/count) รีเฟรชหรือเปิดจากลิงก์แล้วได้แท็บเดิม */
 const stkGo=k=>{stkTab=k;history.replaceState(null,'','#stock'+(k==='list'?'':'/'+k));renderStock()};
+/* ตัวเลขเตือนที่ปุ่มเมนู สต็อก: รายการที่ต่ำกว่าจุดสั่งซื้อ ใกล้หมดอายุ หรือหมดอายุ */
+function stkBadge(){const b=$('#prog [data-go=stock]');if(!b)return;const n=stkOn().filter(i=>{const k=stkInfo(i);return ['no','lo'].includes(k.st[0])||['no','lo'].includes(k.ex[0])}).length;
+  b.innerHTML='สต็อก'+(n?` <i class="nbd num" title="ต้องดูแล ${n} รายการ">${n}</i>`:'')}
 function renderStock(){
-  $('#main').innerHTML=`<div class="tabs wtabs3 wtabs4 wtabs5"><button type="button" data-k="list" class="${stkTab==='list'?'on':''}"><span style="white-space:nowrap">รายการ</span><wbr><span style="white-space:nowrap">สต็อก</span></button><button type="button" data-k="count" class="${stkTab==='count'?'on':''}">นับสต็อก</button><button type="button" data-k="mon" class="${stkTab==='mon'?'on':''}">ตารางรายเดือน</button><button type="button" data-k="graph" class="${stkTab==='graph'?'on':''}">กราฟรายเดือน</button><button type="button" data-k="items" class="${stkTab==='items'?'on':''}"><span style="white-space:nowrap">จัดการ</span><wbr><span style="white-space:nowrap">รายการ</span></button></div><div class="sheet" id="kSheet"></div>`;
+  stkBadge();
+  const rep=stkTab==='mon'||stkTab==='graph',T=(k,a,b,on=stkTab===k)=>`<button type="button" data-k="${k}" class="${on?'on':''}"><span style="white-space:nowrap">${a}</span>${b?`<wbr><span style="white-space:nowrap">${b}</span>`:''}</button>`;
+  $('#main').innerHTML=`<div class="tabs wtabs3 wtabs4 wtabs5">${T('list','รายการ','สต็อก')}${T('move','รับเข้า-','เบิกออก')}${T('count','นับสต็อก')}${T('mon','รายงาน','รายเดือน',rep)}${T('items','จัดการ','รายการ')}</div>${rep?`<div class="sheet"><div class="seg ksg"><button type="button" data-k="mon" class="${stkTab==='mon'?'on':''}">ตาราง</button><button type="button" data-k="graph" class="${stkTab==='graph'?'on':''}">กราฟ</button></div><div id="kSheet"></div></div>`:'<div class="sheet" id="kSheet"></div>'}`;
   $$('[data-k]').forEach(b=>b.onclick=()=>{stkGo(b.dataset.k)});
-  stkTab==='graph'?stockGraph():stkTab==='mon'?stockMon():stkTab==='count'?stockCount():stkTab==='items'?stockItems():stockList()}
+  ({graph:stockGraph,mon:stockMon,count:stockCount,items:stockItems,move:stockMove})[stkTab]?.()??(stkTab==='list'&&stockList())}
+/* ลำดับตัดล็อต FEFO: หมดอายุก่อนออกก่อน ของที่ไม่ได้ใส่วันหมดอายุอยู่ท้ายสุด */
+const fefo=(it,f=()=>true)=>it.lots.filter(l=>l.q>0&&f(l)).sort((a,b)=>(a.exp||'9').localeCompare(b.exp||'9'));
+const lotOk=l=>!l.exp||l.exp>=TODAY;
+/* แบ่งจำนวน q ลงล็อตตามลำดับ L คืน [{l,q}] (ยังไม่ตัดจริง) */
+const lotPlan=(L,q)=>{const P=[];for(const l of L){if(q<=0)break;const t=Math.min(l.q,q);P.push({l,q:t});q-=t}return P};
+const lotCut=P=>P.map(({l,q})=>{l.q-=q;return {lot:l.lot,exp:l.exp,q}});
+const lotT=x=>x.lots?.length?x.lots.map(l=>`${l.lot?'ล็อต '+esc(l.lot):'ไม่ระบุล็อต'}${l.exp?' หมดอายุ '+th(l.exp):''}${x.lots.length>1?' ('+l.q+')':''}`).join(', '):'';
 /* ประวัติที่ปรับยอดจากการนับ (นับสต็อก = รุ่นก่อน ปรับทันทีตอนบันทึก) */
 const isCnt=l=>l.type==='นับสต็อก'||l.type==='ปรับยอดจากผลนับ';
 const cutT=i=>i.kind==='esa'?'ตัดตามที่บวกยาในฟอร์มการฟอก':i.kind==='dz'?'ตัดเมื่อ new dialyzer = Y':num(i.use)?`ตัดต่อการฟอก ${i.use} ${esc(i.unit)}`:'ไม่ตัดอัตโนมัติ';
@@ -1575,32 +1589,44 @@ function stockList(){
   const lastCount=S.stock.log.find(isCnt),pd=S.stock.pend;
   const row=i=>{const k=stkInfo(i);
       const more=[k.expired&&`หมดอายุ ${k.expired}`,k.unk&&k.nx&&`ไม่ได้ใส่วันหมดอายุ ${k.unk}`].filter(Boolean).join(' · ');
-      return `<tr data-it="${i.id}"><td><div class="itn"><button type="button" class="thb" data-gal="${i.id}" aria-label="${i.imgs.length?`ดูรูป ${esc(i.nm)} ${i.imgs.length} รูป`:`ดูล็อต ${esc(i.nm)}`}">${i.imgs[0]?`<img data-img="${i.imgs[0]}" alt="">${i.imgs.length>1?`<i class="num">${i.imgs.length}</i>`:''}`:noPic}</button><div><button type="button" class="stn">${esc(i.nm)}</button><small>${[i.code&&esc(i.code),cutT(i)].filter(Boolean).join(' · ')}</small></div></div></td>
+      return `<tr data-it="${i.id}" data-al="${[['no','lo'].includes(k.st[0])&&'low',k.near&&'near',k.expired&&'exp'].filter(Boolean).join(' ')}"><td><div class="itn"><button type="button" class="thb" data-gal="${i.id}" aria-label="${i.imgs.length?`ดูรูป ${esc(i.nm)} ${i.imgs.length} รูป`:`ดูล็อต ${esc(i.nm)}`}">${i.imgs[0]?`<img data-img="${i.imgs[0]}" alt="">${i.imgs.length>1?`<i class="num">${i.imgs.length}</i>`:''}`:noPic}</button><div><button type="button" class="stn">${esc(i.nm)}</button><small>${[i.code&&esc(i.code),cutT(i)].filter(Boolean).join(' · ')}</small></div></div></td>
         <td data-l="พร้อมใช้"><div><b class="num">${k.ready}</b><small>${esc(i.unit)}${more?'<br>'+more:''}</small></div></td>
         <td data-l="จุดสั่งซื้อ"><span class="num">${i.min}</span></td><td data-l="สถานะสต็อก">${stkTag(k.st)}</td>
         <td data-l="หมดอายุเร็วสุด"><div>${k.nx?`<span class="num">${th(k.nx.exp)}</span><small>${esc(k.nx.lot)}</small>`:'–'}</div></td><td data-l="สถานะอายุสินค้า">${stkTag(k.ex)}</td></tr>`};
   $('#kSheet').innerHTML=`<div class="stk">
-    <div class="skbar"><label class="f search">ค้นหารายการ<input class="in" id="sQ" placeholder="พิมพ์ชื่อรายการ"></label><div class="skbtn"><button class="btn" id="sIn" type="button">รับของเข้า</button><button class="btn" id="sOut" type="button">เบิกออก</button></div></div>
+    <div class="skbar"><label class="f search">ค้นหารายการ<input class="in" id="sQ" placeholder="พิมพ์ชื่อรายการ"></label><div class="seg skf" id="sF"></div></div>
     ${pd?`<div class="warn cntl"><span>มีใบนับรอตรวจ นับโดย ${esc(pd.by)} ${fmtAt(pd.at)} ยอดในระบบยังไม่เปลี่ยน</span><button type="button" class="btn" id="sPd">ไปตรวจใบนับ</button></div>`:''}
     ${lastCount?`<p class="muted" style="margin:0">นับล่าสุด ${fmtAt((lastCount.cnt||lastCount).at)} โดย ${esc((lastCount.cnt||lastCount).by)} · ${lastCount.lines.length} รายการ</p>`:''}
     ${Object.entries(GRP).map(([g,n])=>{const L=its.filter(i=>i.grp===g&&!i.off);
       return `<section class="skg"><h3 class="grh">${n} <span class="muted">${L.length} รายการ</span></h3>${L.length?`<table class="stt fx"><colgroup><col style="width:30%"><col style="width:13%"><col style="width:10%"><col style="width:17%"><col style="width:14%"><col style="width:16%"></colgroup><thead><tr><th>รายการ</th><th>พร้อมใช้</th><th>จุดสั่งซื้อ</th><th>สถานะสต็อก</th><th>หมดอายุเร็วสุด</th><th>สถานะอายุสินค้า</th></tr></thead><tbody>${L.map(row).join('')}</tbody></table>`
         :`<div class="gre"><span class="muted">ยังไม่มี${n}</span></div>`}</section>`}).join('')}
-      <p class="muted" style="margin:0">พร้อมใช้ = ยอดที่ยังไม่หมดอายุ · ใกล้หมดอายุ = เหลือไม่เกิน ${EXPN} วัน · กดรูปเพื่อดูรูปทั้งหมด กดชื่อเพื่อดูล็อตและประวัติ</p>
-    <div><h3 style="font-size:16px;margin:6px 0">ความเคลื่อนไหวล่าสุด</h3>
-      <div class="tw"><table class="g"><thead><tr><th>เวลา</th><th>ประเภท</th><th>รายการ</th><th>โดย</th><th>จากเครื่อง</th></tr></thead><tbody>
-      ${S.stock.log.slice(0,30).map(l=>`<tr style="cursor:default"><td class="num">${fmtAt(l.at)}</td><td>${esc(l.type)}</td><td style="white-space:normal">${stkLines(l,6)}</td><td>${esc(l.by)}</td><td>${l.from}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">ยังไม่มีรายการ</td></tr>'}
-      </tbody></table></div></div></div>`;
-  $('#sQ').oninput=e=>{const q=nmKey(e.target.value);$$('.skg').forEach(g=>{let n=0;$$('[data-it]',g).forEach(r=>{const ok=!q||nmKey($('.stn',r).textContent).includes(q);r.classList.toggle('hide',!ok);if(ok)n++});g.classList.toggle('hide',!!q&&!n)})};
-  $('#sIn').onclick=()=>moveStock(1);$('#sOut').onclick=()=>moveStock(-1);if(pd)$('#sPd').onclick=()=>stkGo('count');
+      <p class="muted" style="margin:0">พร้อมใช้ = ยอดที่ยังไม่หมดอายุ · ใกล้หมดอายุ = เหลือไม่เกิน ${EXPN} วัน · กดรูปเพื่อดูรูปทั้งหมด กดชื่อเพื่อดู Stock Card</p>
+    <div class="empty hide" id="sE"></div></div>`;
+  const F=[['','ทั้งหมด'],['low','ต่ำกว่าจุดสั่งซื้อ'],['near','ใกล้หมดอายุ'],['exp','หมดอายุแล้ว']],RW=$$('.stk [data-it]'),has=(x,f)=>!f||x.dataset.al.split(' ').includes(f);
+  const filt=()=>{const q=nmKey($('#sQ').value);let all=0;$$('.skg').forEach(g=>{let n=0;$$('[data-it]',g).forEach(x=>{const i=its.find(j=>j.id===x.dataset.it),ok=has(x,stkF)&&(!q||nmKey(i.nm).includes(q)||nmKey(i.code).includes(q));x.classList.toggle('hide',!ok);if(ok)n++});g.classList.toggle('hide',!!(q||stkF)&&!n);all+=n});
+    $('#sE').classList.toggle('hide',all>0||!(q||stkF));$('#sE').textContent=q?'ไม่พบรายการนี้':'ไม่มีรายการในกลุ่มนี้';
+    $('#sF').innerHTML=F.map(([f,t])=>{const n=RW.filter(x=>has(x,f)).length;return `<button type="button" data-f="${f}" class="${stkF===f?'on':''} ${f&&n?'al '+f:''}">${t}${f?` <b class="num">${n}</b>`:''}</button>`}).join('');$$('#sF [data-f]').forEach(b=>b.onclick=()=>{stkF=b.dataset.f;filt()})};
+  $('#sQ').oninput=filt;filt();if(pd)$('#sPd').onclick=()=>stkGo('count');
   $$('.stt [data-it]').forEach(el=>el.onclick=e=>{const g=e.target.closest('[data-gal]');if(g&&S.stock.items.find(i=>i.id===g.dataset.gal)?.imgs.length)return itemPics(g.dataset.gal);itemCard(el.dataset.it)});
   imgFill($('#kSheet'));
 }
-/* ล็อตและประวัติของรายการเดียว ดูอย่างเดียว */
-const itemCard=id=>{const it=S.stock.items.find(i=>i.id===id);if(!it)return;const lots=it.lots.filter(l=>l.q>0).sort((a,b)=>(a.exp||'9').localeCompare(b.exp||'9'));
-  const H=S.stock.log.filter(l=>l.lines.some(x=>x.id===id&&(x.after==null||x.after!==x.before))).slice(0,10);
-  return ask({title:it.nm,cls:'itd',body:`<table class="g ro"><thead><tr><th>ล็อต</th><th class="c">หมดอายุ</th><th class="n">คงเหลือ</th></tr></thead><tbody>${lots.map(l=>`<tr><td>${esc(l.lot||'ไม่ระบุ')}</td><td class="c num">${l.exp?th(l.exp)+(l.exp<TODAY?' <span class="sk no">✕ หมดอายุ</span>':''):'ไม่ทราบ'}</td><td class="n num">${l.q} ${esc(it.unit)}</td></tr>`).join('')||'<tr><td colspan="3" class="empty">ยังไม่มีของ</td></tr>'}</tbody></table>
-    <h3 style="font-size:16px;margin:14px 0 6px">ความเคลื่อนไหวล่าสุด</h3><table class="g ro"><thead><tr><th>เวลา</th><th>ประเภท</th><th class="n">จำนวน</th></tr></thead><tbody>${H.map(l=>{const x=l.lines.find(x=>x.id===id);return `<tr><td class="num">${fmtAt(l.at)}</td><td style="white-space:normal">${esc(l.type)}<br><span class="muted">${esc(l.by)}</span></td><td class="n num">${x.after!=null?x.before+' → '+x.after:(x.q>0?'+':'')+x.q}</td></tr>`}).join('')||'<tr><td colspan="3" class="empty">ยังไม่มีรายการ</td></tr>'}</tbody></table>`,buttons:[{label:'ปิด',cls:'pri',value:null,cancel:true}]})};
+/* Stock Card: ยอดแยกล็อต + ความเคลื่อนไหวพร้อมยอดคงเหลือหลังแต่ละรายการ (คิดย้อนจากยอดปัจจุบัน) ดูอย่างเดียว */
+const itemCard=id=>{const it=S.stock.items.find(i=>i.id===id);if(!it)return;const lots=fefo(it);let bal=qOf(it);
+  const H=S.stock.log.flatMap(l=>l.lines.filter(x=>x.id===id).map(x=>{const net=x.after!=null?x.after-x.before:x.q+(x.short||0),b=bal;bal-=net;return {l,x,net,b}}));
+  return ask({title:'Stock Card',cls:'mid stc',body:`<div class="cntl"><b style="font-size:17px">${esc(it.nm)}</b><span>คงเหลือ <b class="num" style="font-size:20px">${qOf(it)}</b> ${esc(it.unit)} <span class="muted">· จุดสั่งซื้อ ${it.min}</span></span></div>
+    <h3>คงเหลือแยกล็อต</h3><table class="g ro"><thead><tr><th>ล็อต</th><th class="c">หมดอายุ</th><th class="n">คงเหลือ</th></tr></thead><tbody>${lots.map(l=>`<tr><td>${esc(l.lot||'ไม่ระบุ')}</td><td class="c num">${l.exp?th(l.exp)+(l.exp<TODAY?' <span class="sk no">✕ หมดอายุ</span>':''):'ไม่ระบุ'}</td><td class="n num">${l.q}</td></tr>`).join('')||'<tr><td colspan="3" class="empty">ยังไม่มีของ</td></tr>'}</tbody></table>
+    <h3>ความเคลื่อนไหว</h3><div class="stcb"><table class="g ro"><thead><tr><th>วันที่</th><th>รายการ</th><th class="n">เข้า</th><th class="n">ออก</th><th class="n">คงเหลือ</th></tr></thead><tbody>${H.slice(0,200).map(({l,x,net,b})=>`<tr><td class="num">${fmtAt(l.at)}</td><td class="cnm">${esc(l.type)}<small>${[lotT(x),x.r&&'เหตุผล: '+esc(x.r),l.ref&&esc(l.ref),esc(l.by),x.short&&'ในระบบไม่มีของให้ตัด '+x.short].filter(Boolean).join(' · ')}</small></td><td class="n num">${net>0?net:''}</td><td class="n num">${net<0?-net:''}</td><td class="n num"><b>${b}</b></td></tr>`).join('')||'<tr><td colspan="5" class="empty">ยังไม่มีรายการ</td></tr>'}</tbody></table></div>${H.length>200?`<p class="muted">แสดง 200 รายการล่าสุด จาก ${H.length}</p>`:''}`,buttons:[{label:'ปิด',cls:'pri',value:null,cancel:true}]})};
+/* ----- รับเข้า-เบิกออก (#stock/move) ----- */
+function stockMove(){const K=[['','ทั้งหมด'],['in','รับเข้า'],['out','เบิกออก'],['hd','ตัดจากการฟอก'],['adj','ปรับยอด']],kd=l=>isCnt(l)?'adj':/^รับเข้า/.test(l.type)?'in':/^ตัดจากการฟอก/.test(l.type)?'hd':'out';
+  $('#kSheet').innerHTML=`<div class="stk"><div class="mvb"><button class="btn pri" id="sIn" type="button">รับของเข้า</button><button class="btn" id="sOut" type="button">เบิกออก</button></div>
+    <div class="skbar"><label class="f search">ค้นหา<input class="in" id="mvQ" placeholder="ชื่อรายการ ล็อต หรือผู้ทำรายการ"></label><div class="seg skf" id="mvS">${K.map(([k,t])=>`<button type="button" data-f="${k}">${t}</button>`).join('')}</div></div><div id="mvL"></div></div>`;
+  const draw=()=>{const q=nmKey($('#mvQ').value),nm=x=>S.stock.items.find(i=>i.id===x.id)?.nm||'';
+    const L=S.stock.log.filter(l=>(!mvF||kd(l)===mvF)&&(!q||nmKey(l.by+' '+(l.ref||'')).includes(q)||l.lines.some(x=>nmKey(nm(x)).includes(q)||(x.lots||[]).some(y=>nmKey(y.lot).includes(q)))));
+    $$('#mvS [data-f]').forEach(b=>b.classList.toggle('on',b.dataset.f===mvF));
+    $('#mvL').innerHTML=`<div class="tw"><table class="g ro mvt"><thead><tr><th>เวลา</th><th>ประเภท</th><th>รายการ</th><th>โดย</th></tr></thead><tbody>${L.slice(0,mvN).map(l=>{const one=l.lines.length===1&&lotT(l.lines[0]);return `<tr><td class="num">${fmtAt(l.at)}</td><td>${esc(l.type)}</td><td class="cnm">${stkLines(l,6)}${one||l.ref?`<small>${[one,l.ref&&esc(l.ref)].filter(Boolean).join(' · ')}</small>`:''}</td><td class="cnm">${esc(l.by)}<small>${l.from}</small></td></tr>`}).join('')||`<tr><td colspan="4" class="empty">${q||mvF?'ไม่พบรายการ':'ยังไม่มีรายการ'}</td></tr>`}</tbody></table></div>${L.length>mvN?`<button type="button" class="btn mt2" id="mvM">ดูเพิ่ม (เหลือ ${L.length-mvN})</button>`:''}`;
+    if($('#mvM'))$('#mvM').onclick=()=>{mvN+=50;draw()}};
+  mvN=50;$('#mvQ').oninput=draw;$$('#mvS [data-f]').forEach(b=>b.onclick=()=>{mvF=b.dataset.f;draw()});
+  $('#sIn').onclick=()=>moveStock(1);$('#sOut').onclick=()=>moveStock(-1);draw()}
 /* ----- จัดการรายการ (#stock/items): ข้อมูลหลักของรายการ ชื่อ รหัส หน่วยนับ จุดสั่งซื้อ รูป -----
    แก้ยอดคงเหลือที่นี่ไม่ได้ ยอดเปลี่ยนผ่านประวัติเท่านั้น (รับเข้า เบิกออก ตัดจากการฟอก ปรับยอดจากผลนับ)
    ปิดใช้งาน = off (ประวัติเดิมยังอ่านชื่อได้ เปิดกลับได้) · ลบถาวรได้เฉพาะรายการที่ไม่เคยใช้เลย */
@@ -1613,7 +1639,7 @@ function stockItems(){
     <td class="ske"><div>${i.off?`<button type="button" class="btn sm" data-a="on">เปิดใช้งาน</button>${itUsed(i)?'':'<button type="button" class="btn sm redo" data-a="del">ลบถาวร</button>'}`:'<button type="button" class="btn sm" data-a="ed">แก้ไข</button><button type="button" class="btn sm" data-a="off">ปิดใช้งาน</button>'}</div></td></tr>`;
   $('#kSheet').innerHTML=`<div class="stk">
     <div class="skbar"><label class="f search">ค้นหารายการ<input class="in" id="sQ" placeholder="พิมพ์ชื่อหรือรหัสสินค้า"></label><div class="skbtn"><button class="btn" id="sBk" type="button">สำรองรายการ</button><button class="btn pri" id="sAdd" type="button">+ เพิ่มรายการ</button></div></div>
-    <div class="cntl"><div class="seg"><button type="button" data-f="on" class="${itF==='on'?'on':''}">ใช้งาน ${on.length}</button><button type="button" data-f="off" class="${itF==='off'?'on':''}" ${off.length?'':'disabled'}>ปิดใช้งาน ${off.length}</button></div><span class="muted">ยอดคงเหลือแก้ที่หน้านี้ไม่ได้ ให้ใช้ รับของเข้า เบิกออก หรือ นับสต็อก</span></div>
+    <div class="cntl"><div class="seg"><button type="button" data-f="on" class="${itF==='on'?'on':''}">ใช้งาน ${on.length}</button><button type="button" data-f="off" class="${itF==='off'?'on':''}" ${off.length?'':'disabled'}>ปิดใช้งาน ${off.length}</button></div><span class="muted">ยอดคงเหลือแก้ที่หน้านี้ไม่ได้ ใช้แท็บ รับเข้า-เบิกออก หรือ นับสต็อก</span></div>
     ${Object.entries(GRP).map(([g,n])=>{const L=L0.filter(i=>i.grp===g);if(!L.length)return '';
       return `<section class="skg"><h3 class="grh">${n} <span class="muted">${L.length} รายการ</span></h3><table class="stt fx itm"><colgroup><col style="width:40%"><col style="width:15%"><col style="width:12%"><col style="width:11%"><col style="width:22%"></colgroup><thead><tr><th>รายการ</th><th>รหัสสินค้า</th><th>หน่วยนับ</th><th>จุดสั่งซื้อ</th><th>จัดการ</th></tr></thead><tbody>${L.map(row).join('')}</tbody></table></section>`}).join('')}
     <div class="empty hide" id="sE">ไม่พบรายการนี้</div></div>`;
@@ -1647,8 +1673,8 @@ function stkRead(o){
       lots:i.lots.filter(Boolean).map(l=>({lot:String(l.lot??''),exp:/^\d{4}-\d\d-\d\d$/.test(l.exp)?l.exp:'',q:n(l.q)})),
       imgs:(Array.isArray(i.imgs)?i.imgs:[]).filter(x=>st.has(x)||(typeof x==='string'&&Object.hasOwn(o.imgs||{},x)&&pic(o.imgs[x]))).slice(0,IMG_MAX)})}
   const f=x=>Number.isFinite(x)?x:undefined;
-  const log=o.log.filter(l=>l&&!isNaN(new Date(l.at))&&Array.isArray(l.lines)).map(l=>({at:String(l.at),type:String(l.type??''),by:String(l.by??''),from:l.from==='มือถือ'?'มือถือ':'คอม',...(l.note?{note:String(l.note)}:{}),...(l.cnt&&!isNaN(new Date(l.cnt.at))?{cnt:{at:String(l.cnt.at),by:String(l.cnt.by??''),from:l.cnt.from==='มือถือ'?'มือถือ':'คอม'}}:{}),
-    lines:l.lines.filter(x=>x&&idOk(x.id)).map(x=>JSON.parse(JSON.stringify({id:x.id,q:f(x.q),short:f(x.short),before:f(x.before),after:f(x.after),s:f(x.s),c:f(x.c)})))}));
+  const log=o.log.filter(l=>l&&!isNaN(new Date(l.at))&&Array.isArray(l.lines)).map(l=>({at:String(l.at),type:String(l.type??''),by:String(l.by??''),from:l.from==='มือถือ'?'มือถือ':'คอม',...(l.note?{note:String(l.note)}:{}),...(l.ref?{ref:String(l.ref)}:{}),...(l.cnt&&!isNaN(new Date(l.cnt.at))?{cnt:{at:String(l.cnt.at),by:String(l.cnt.by??''),from:l.cnt.from==='มือถือ'?'มือถือ':'คอม'}}:{}),
+    lines:l.lines.filter(x=>x&&idOk(x.id)).map(x=>JSON.parse(JSON.stringify({id:x.id,q:f(x.q),short:f(x.short),before:f(x.before),after:f(x.after),s:f(x.s),c:f(x.c),r:typeof x.r==='string'?x.r.slice(0,60):undefined,lots:Array.isArray(x.lots)?x.lots.filter(Boolean).map(y=>({lot:String(y.lot??''),exp:/^\d{4}-\d\d-\d\d$/.test(y.exp)?y.exp:'',q:n(y.q)})):undefined})))}));
   return {items,log,imgs:o.imgs||{},hcode:/^\d{5}$/.test(o.hcode)?o.hcode:'',at:o.at}}
 async function stkSave(){const its=S.stock.items,imgs={};
   for(const id of its.flatMap(i=>i.imgs))if(!imgStk(id)){const v=await imgGet(id);if(v)imgs[id]=v}
@@ -1833,24 +1859,28 @@ function stockCount(){
     if(!await ask({title:'ส่งผลนับ',body:`นับโดย <b>${esc(by)}</b> · นับแล้ว <b>${lines.length}</b> รายการ · ยอดต่าง <b>${d}</b> รายการ${left?`<br>ยังไม่ได้นับ ${left} รายการ ยอดเดิมไม่เปลี่ยน`:''}<br><span class="muted">ส่งแล้วยอดในระบบยังไม่เปลี่ยน จนกว่าจะตรวจและยืนยันปรับยอด</span>`,buttons:[{label:'กลับไปแก้',value:false,cancel:true},{label:'ส่งผลนับ',cls:'pri',value:true}]}))return;
     S.stock.pend={at:new Date().toISOString(),by,from:DEV(),lines};delete S.stock.cnt;localStorage.setItem('hd2By:'+S.hcode,by);cntF='all';save();stockCount();toTop()};
   draw();filt()}
+/* เหตุผลที่ยอดต่าง เลือกทุกรายการก่อนยืนยัน (รายการที่ยังไม่เคยมีประวัติ ใส่ ตั้งยอดครั้งแรก ให้) */
+const ADJ0='ตั้งยอดครั้งแรก',ADJ=['แตกหรือชำรุด','หมดอายุ ทิ้งแล้ว','ใช้แล้วไม่ได้บันทึก','รับเข้าแล้วไม่ได้บันทึก','นับครั้งก่อนผิด','หาสาเหตุไม่พบ',ADJ0];
 /* ใบนับรอตรวจ: ดูส่วนต่างก่อน แล้วยืนยันปรับยอด หรือส่งกลับไปนับต่อ */
 function stockPend(){const p=S.stock.pend,L=p.lines.map(x=>({...x,i:S.stock.items.find(j=>j.id===x.id)})).filter(x=>x.i),D=L.filter(x=>x.c!==x.s),mv=L.some(x=>qOf(x.i)!==x.s),aft=x=>Math.max(0,qOf(x.i)+x.c-x.s),hist=S.stock.log.filter(isCnt);
   $('#kSheet').innerHTML=`<div class="stk cpend">
     <div class="warn"><b>ใบนับรอตรวจ</b> ยอดในระบบยังไม่เปลี่ยน<br>นับโดย ${esc(p.by)} ${fmtAt(p.at)} จาก${p.from} · นับ ${L.length} รายการ · ยอดต่าง ${D.length} รายการ</div>
-    ${D.length?`<table class="g ro cntc"><thead><tr><th>รายการที่ยอดต่าง</th><th class="n">ในระบบ<br>ตอนนับ</th><th class="n">นับจริง</th><th class="c">ต่าง</th><th class="n">หลังปรับ</th></tr></thead><tbody>${D.map(x=>`<tr><td class="cnm">${esc(x.i.nm)} <span class="muted">${esc(x.i.unit)}</span></td><td class="n num">${x.s}</td><td class="n num">${x.c}</td><td class="c num">${cntDiff(x.c,x.s)}</td><td class="n num"><b>${aft(x)}</b></td></tr>`).join('')}</tbody></table>`:'<div class="ok">✓ ยอดตรงกับระบบทุกรายการ</div>'}
+    ${D.length?`<table class="g ro cntc"><thead><tr><th>รายการที่ยอดต่าง</th><th class="n">ในระบบ<br>ตอนนับ</th><th class="n">นับจริง</th><th class="c">ต่าง</th><th class="n">หลังปรับ</th></tr></thead><tbody>${D.map(x=>`<tr class="r1"><td class="cnm">${esc(x.i.nm)} <span class="muted">${esc(x.i.unit)}</span></td><td class="n num">${x.s}</td><td class="n num">${x.c}</td><td class="c num">${cntDiff(x.c,x.s)}</td><td class="n num"><b>${aft(x)}</b></td></tr><tr class="r2"><td colspan="5"><label>เหตุผล * <select class="in" data-r="${x.id}"><option value="">— เลือกเหตุผล —</option>${ADJ.map(t=>`<option ${(p.r?.[x.id]||(S.stock.log.some(l=>l.lines.some(y=>y.id===x.id))?'':ADJ0))===t?'selected':''}>${t}</option>`).join('')}</select></label></td></tr>`).join('')}</tbody></table>${D.length>1?`<label class="f pal">ใส่เหตุผลเดียวกันให้ทุกรายการ<select class="in" id="pR"><option value="">— เลือกเหตุผล —</option>${ADJ.map(t=>`<option>${t}</option>`).join('')}</select></label>`:''}`:'<div class="ok">✓ ยอดตรงกับระบบทุกรายการ</div>'}
     ${mv?'<p class="muted" style="margin:0">มีการรับ เบิก หรือตัดจากการฟอกหลังจากนับ ระบบจึงปรับเฉพาะส่วนต่าง ช่อง หลังปรับ อาจไม่เท่ากับ นับจริง</p>':''}
-    <div class="row two2"><label class="f">ผู้ตรวจ *${staffSel('pBy')}</label><label class="f">หมายเหตุ (ถ้ามี)<input class="in" id="pN" maxlength="200" placeholder="เช่น สาเหตุที่ยอดต่าง"></label></div>
+    <div class="row two2"><label class="f">ผู้ตรวจ *${staffSel('pBy')}</label><label class="f">หมายเหตุ (ถ้ามี)<input class="in" id="pN" maxlength="200" placeholder="รายละเอียดเพิ่มเติม"></label></div>
     <div class="skbtn cpb"><button type="button" class="btn" id="pAll">ดูใบนับทั้งใบ</button><button type="button" class="btn" id="pBack">ส่งกลับไปนับต่อ</button><button type="button" class="btn pri" id="pOk">${D.length?'ยืนยันปรับยอด':'ยืนยันผลนับ'}</button></div></div>${cntHist(hist)}`;
-  $('#pBy').value='';cntHistOn(hist);$('#pAll').onclick=()=>countSheet(p);
+  $('#pBy').value='';cntHistOn(hist);const RS=$$('[data-r]'),keepR=()=>{p.r=Object.fromEntries(RS.map(x=>[x.dataset.r,x.value]));RS.forEach(x=>{if(x.value)x.style.borderColor=''});save()};RS.forEach(x=>x.onchange=keepR);if($('#pR'))$('#pR').onchange=e=>{if(e.target.value){RS.forEach(x=>x.value=e.target.value);keepR()}};$('#pAll').onclick=()=>countSheet(p);
   $('#pBack').onclick=async()=>{if(!await confirmBox('ส่งกลับไปนับต่อ','ตัวเลขที่นับไว้ยังอยู่ครบ แก้แล้วส่งใหม่ได้','ส่งกลับ'))return;
     S.stock.cnt={v:Object.fromEntries(p.lines.map(x=>[x.id,String(x.c)])),b:Object.fromEntries(p.lines.map(x=>[x.id,x.s]))};delete S.stock.pend;save();stockCount();toTop()};
-  $('#pOk').onclick=async()=>{const by=$('#pBy').value.trim(),note=$('#pN').value.trim();if(!by||by==='__new'){await info('ยังยืนยันไม่ได้','เลือกผู้ตรวจก่อน');$('#pBy').focus();return}
+  $('#pOk').onclick=async()=>{const by=$('#pBy').value.trim(),note=$('#pN').value.trim(),nr=RS.filter(x=>!x.value);if(nr.length){nr.forEach(x=>x.style.borderColor='var(--danger)');await info('ยังยืนยันไม่ได้',`เลือกเหตุผลที่ยอดต่างอีก ${nr.length} รายการ`);nr[0].focus();return}
+    if(!by||by==='__new'){await info('ยังยืนยันไม่ได้','เลือกผู้ตรวจก่อน');$('#pBy').focus();return}
     if(!await confirmBox(D.length?'ยืนยันปรับยอด':'ยืนยันผลนับ',D.length?`ปรับยอดในระบบ <b>${D.length}</b> รายการ ตามช่อง หลังปรับ<br>ผู้ตรวจ ${esc(by)}`:`ยอดตรงทุกรายการ ผู้ตรวจ ${esc(by)}`))return;
     if(S.stock.pend!==p)return;
+    const RV=Object.fromEntries(RS.map(x=>[x.dataset.r,x.value]));
     const lines=L.map(({i,s,c})=>{const before=qOf(i),after=Math.max(0,before+c-s),df=after-before;
       if(df>0){if(!i.lots.length)i.lots.push({lot:'',exp:'',q:0});i.lots.sort((a,b)=>b.exp.localeCompare(a.exp))[0].q+=df}
       else{let l0=-df;i.lots.sort((a,b)=>a.exp.localeCompare(b.exp)).forEach(l=>{const t=Math.min(l.q,l0);l.q-=t;l0-=t})}
-      return {id:i.id,before,after,s,c}});
+      return {id:i.id,before,after,s,c,...(c!==s?{r:RV[i.id]}:{})}});
     delete S.stock.pend;S.stock.log.unshift({at:new Date().toISOString(),type:'ปรับยอดจากผลนับ',lines,by,from:DEV(),cnt:{at:p.at,by:p.by,from:p.from},...(note?{note}:{})});save();
     cntMsg=`<div class="ok">✓ ${D.length?`ปรับยอดแล้ว ${D.length} รายการ`:'ยืนยันผลนับแล้ว ยอดตรงทุกรายการ'}</div>`;stockCount();toTop()}}
 /* ประวัติใบนับ */
@@ -1859,7 +1889,7 @@ const cntHistOn=H=>$$('[data-cs]').forEach(b=>b.onclick=()=>countSheet(H[+b.data
 const cS=x=>x.s??x.before,cC=x=>x.c??x.after,cntD=x=>cC(x)!==cS(x);
 /* ใบนับ 1 ใบ หน้าตาเดียวกับตอนนับ (ยอดในระบบตอนนับ กับนับจริง) */
 const countSheet=l=>ask({title:'ใบนับ '+fmtAt((l.cnt||l).at),cls:'wide',body:`<p style="margin:0 0 8px">ผู้นับ <b>${esc((l.cnt||l).by)}</b>${l.cnt?` · ผู้ตรวจ <b>${esc(l.by)}</b> ${fmtAt(l.at)}`:''} · ${l.lines.length} รายการ · ยอดต่าง ${l.lines.filter(cntD).length} รายการ${l.note?`<br>หมายเหตุ: ${esc(l.note)}`:''}</p>
-  <table class="g ro cntt">${cntHead}<tbody>${l.lines.map((x,k)=>{const i=S.stock.items.find(j=>j.id===x.id);return `<tr class="${cntD(x)?'cdiff':''}"><td class="c num">${k+1}</td><td class="cnm">${esc(i?.nm||x.id)}</td><td class="n num">${cS(x)}</td><td>${esc(i?.unit||'')}</td><td class="n num"><b>${cC(x)}</b></td><td class="c num cdf">${cntDiff(cC(x),cS(x))}</td></tr>`}).join('')}</tbody></table>`,buttons:[{label:'ปิด',cls:'pri',value:true,cancel:true}]});
+  <table class="g ro cntt">${cntHead}<tbody>${l.lines.map((x,k)=>{const i=S.stock.items.find(j=>j.id===x.id);return `<tr class="${cntD(x)?'cdiff':''}"><td class="c num">${k+1}</td><td class="cnm">${esc(i?.nm||x.id)}${x.r?`<small>เหตุผล: ${esc(x.r)}</small>`:''}</td><td class="n num">${cS(x)}</td><td>${esc(i?.unit||'')}</td><td class="n num"><b>${cC(x)}</b></td><td class="c num cdf">${cntDiff(cC(x),cS(x))}</td></tr>`}).join('')}</tbody></table>`,buttons:[{label:'ปิด',cls:'pri',value:true,cancel:true}]});
 /* หาแถวหัวตารางที่มี ชื่อรายการ กับ นับจริง แล้วอ่านแถวถัดไป */
 function cntRead(sheets){for(const rows of sheets){const T=v=>String(v??'').trim();
     const h=rows.findIndex(r=>r&&r.some(c=>/รายการ/.test(T(c)))&&r.some(c=>/นับจริง|นับได้/.test(T(c))));if(h<0)continue;
@@ -1881,23 +1911,43 @@ async function xlsxRows(buf){
     out.push(G(x,'row').map(r=>{const row=[];G(r,'c').forEach(c=>{const L=(c.getAttribute('r')||'').replace(/\d+/g,'');let ci=0;for(const ch of L)ci=ci*26+ch.charCodeAt(0)-64;ci=L?ci-1:row.length;
       const t=c.getAttribute('t'),vv=G(c,'v')[0];row[ci]=t==='s'?ss[+vv?.textContent]??'':t==='inlineStr'?tx(c):vv?vv.textContent:''});return row}))}
   if(!out.length)throw bad();return out}
+/* รับเข้า: ต้องมีล็อตและวันหมดอายุ (วัสดุที่บนกล่องไม่มี ติ๊กบอกได้ ยาติ๊กไม่ได้)
+   เบิกออก: ตัดแบบ FEFO หรือเลือกล็อตเอง ของหมดอายุเบิกได้เฉพาะเหตุผลที่เอาออกจากคลัง (OUTX) */
+const MIN_FROM=['ผู้ขาย','บริจาค','อื่นๆ'],OUTU=['ห้องตรวจ','คนไข้','ใช้ในหน่วย'],OUTX=['ชำรุด','หมดอายุ','คืนบริษัท'];
 async function moveStock(sign){
   const its=stkOn();if(!its.length)return info('ยังไม่มีรายการ','เพิ่มที่แท็บ จัดการรายการ ก่อน');
+  const op=L=>L.map(x=>`<option>${x}</option>`).join(''),cInt=v=>cntInt(v),itOf=o=>its.find(i=>i.id===$('#mI',o).value);
+  const lotsOf=o=>{const w=$('#mR',o).value,k=$('#mK',o).value,L=fefo(itOf(o),w==='หมดอายุ'?l=>l.exp&&!lotOk(l):OUTX.includes(w)?undefined:lotOk);return k===''?L:L.filter(l=>l===it0[+k])};let it0=[];
   const v=await ask({title:sign>0?'รับของเข้า':'เบิกออก',body:`<label class="f">รายการ *<select class="in" id="mI">${stkOpts(i=>`${esc(i.nm)} (มี ${qOf(i)} ${esc(i.unit)})`)}</select></label>
-    <label class="f mt2">จำนวน *<input class="in num" id="mQ" inputmode="numeric" autofocus></label>
-    ${sign>0?`<div class="row mt2"><label class="f" style="flex:1">ล็อต (ถ้ามี)<input class="in" id="mL"></label><label class="f" style="flex:1">วันหมดอายุ (ถ้ามี)<input class="in" type="date" id="mE"></label></div>`
-      :`<label class="f mt2">เหตุผล<select class="in" id="mR"><option>ใช้ในหน่วย</option><option>ชำรุด</option><option>หมดอายุ</option><option>คืนบริษัท</option></select></label>`}
-    <label class="f mt2">ผู้ทำรายการ *${staffSel('mB')}</label>`,
-    buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'บันทึก',cls:'pri',value:o=>({id:$('#mI',o).value,q:parseInt($('#mQ',o).value),lot:$('#mL',o)?.value.trim(),exp:$('#mE',o)?.value,why:$('#mR',o)?.value,by:$('#mB',o).value.trim()}),
-      check:o=>{let ok=true;const need=['mQ','mB'];need.forEach(id=>{const x=$('#'+id,o);const bad=!x.value.trim()||(id==='mQ'&&!(parseInt(x.value)>0));x.style.borderColor=bad?'var(--danger)':'';if(bad&&ok){x.focus();ok=false}});
-        if(ok&&sign<0){const it=its.find(i=>i.id===$('#mI',o).value);if(parseInt($('#mQ',o).value)>qOf(it)){$('#mQ',o).style.borderColor='var(--danger)';ok=false}}return ok}}],
-    onOpen:o=>enterNext(o)});
-  if(!v)return;
-  const it=its.find(i=>i.id===v.id);
-  if(sign>0){const l=it.lots.find(x=>x.lot===v.lot&&x.exp===v.exp);if(l)l.q+=v.q;else it.lots.push({lot:v.lot,exp:v.exp,q:v.q})}
-  else{let left=v.q;it.lots.sort((a,b)=>a.exp.localeCompare(b.exp)).forEach(l=>{const t=Math.min(l.q,left);l.q-=t;left-=t})}
+    <div class="row mt2 two2"><label class="f">จำนวน *<input class="in num" id="mQ" inputmode="numeric" autocomplete="off" autofocus></label>
+    ${sign>0?`<label class="f">รับจาก *<select class="in" id="mR">${op(MIN_FROM)}</select></label></div>
+      <div class="row mt2 two2"><label class="f">เลขล็อต *<input class="in" id="mL" autocomplete="off" maxlength="40"></label><label class="f">วันหมดอายุ *<input class="in" type="date" id="mE"></label></div>
+      <label class="mnl hide" id="mNw"><input type="checkbox" id="mN"> บนกล่องไม่มีเลขล็อตหรือวันหมดอายุ</label>
+      <label class="f mt2">ชื่อผู้ขาย หรือเลขที่ใบส่งของ (ถ้ามี)<input class="in" id="mF" maxlength="100"></label>`
+      :`<label class="f">เบิกให้ / เหตุผล *<select class="in" id="mR"><optgroup label="เบิกใช้">${op(OUTU)}</optgroup><optgroup label="เอาออกจากคลัง">${op(OUTX)}</optgroup></select></label></div>
+      <label class="f mt2">ล็อต<select class="in" id="mK"></select></label>
+      <div id="mP" class="mvp mt2" aria-live="polite"></div>
+      <label class="f mt2">HN หรือรายละเอียด (ถ้ามี)<input class="in" id="mF" maxlength="100"></label>`}
+    <label class="f mt2">ผู้ทำรายการ *${staffSel('mB')}</label><div id="mErr" class="mt2"></div>`,
+    buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'บันทึก',cls:'pri',value:o=>({it:itOf(o),q:cInt($('#mQ',o).value),why:$('#mR',o).value,ref:$('#mF',o).value.trim(),by:$('#mB',o).value.trim(),
+        ...(sign>0?{lot:$('#mL',o).value.trim(),exp:$('#mE',o).value}:{plan:lotPlan(lotsOf(o),cInt($('#mQ',o).value))})}),
+      check:o=>{const q=cInt($('#mQ',o).value),by=$('#mB',o).value.trim(),no=sign>0&&$('#mN',o).checked;let e=!(q>0)?['mQ','กรอกจำนวนเป็นตัวเลขจำนวนเต็ม']:null;
+        if(!e&&sign>0){const l=$('#mL',o).value.trim(),x=$('#mE',o).value;e=!l&&!no?['mL','กรอกเลขล็อต']:!x&&!no?['mE','กรอกวันหมดอายุ']:x&&x<TODAY?['mE','ของหมดอายุแล้ว รับเข้าไม่ได้']:null}
+        if(!e&&sign<0){const m=lotsOf(o).reduce((a,l)=>a+l.q,0);if(q>m)e=['mQ',`เบิกได้ไม่เกิน ${m} ${itOf(o).unit}`]}
+        if(!e&&(!by||by==='__new'))e=['mB','เลือกผู้ทำรายการ'];
+        $('#mErr',o).innerHTML=e?`<div class="bad">${esc(e[1])}</div>`:'';if(e){const x=$('#'+e[0],o);(x.offsetParent&&x.type!=='date'?x:x.closest('.f').querySelector('input:not([type=date])')||x).focus()}return !e}}],
+    onOpen:o=>{enterNext(o);
+      if(sign>0){const f=()=>{const sup=itOf(o).grp==='sup';$('#mNw',o).classList.toggle('hide',!sup);if(!sup)$('#mN',o).checked=false};$('#mI',o).onchange=f;f();return}
+      const pv=()=>{const L=lotsOf(o),q=cInt($('#mQ',o).value)||0,m=L.reduce((a,l)=>a+l.q,0),x=qOf(itOf(o))-m,u=esc(itOf(o).unit),nl=l=>`${l.lot?'ล็อต '+esc(l.lot):'ไม่ระบุล็อต'}${l.exp?' (หมดอายุ '+th(l.exp)+')':''}`;
+        $('#mP',o).innerHTML=`<div>เบิกได้ <b class="num">${m}</b> ${u}${!OUTX.includes($('#mR',o).value)&&$('#mK',o).value===''&&x>0?` <span class="cdn">· หมดอายุแล้ว ${x} เบิกใช้ไม่ได้</span>`:''}</div>${q>m?`<div class="cdn">เกินยอดที่เบิกได้</div>`:q>0?`<div>จะตัดจาก: ${lotPlan(L,q).map(p=>`${nl(p.l)} <b class="num">${p.q}</b>`).join(', ')}</div>`:''}`};
+      const lt=()=>{it0=fefo(itOf(o));const w=$('#mR',o).value,ok=w==='หมดอายุ'?l=>l.exp&&!lotOk(l):OUTX.includes(w)?()=>true:lotOk;
+        $('#mK',o).innerHTML='<option value="">อัตโนมัติ หมดอายุก่อนออกก่อน (FEFO)</option>'+it0.map((l,k)=>ok(l)?`<option value="${k}">${esc(l.lot||'ไม่ระบุล็อต')}${l.exp?' · หมดอายุ '+th(l.exp):''} · เหลือ ${l.q}</option>`:'').join('');pv()};
+      $('#mI',o).onchange=lt;$('#mR',o).onchange=lt;$('#mK',o).onchange=pv;$('#mQ',o).oninput=pv;lt()}});
+  if(!v)return;const it=v.it;let lots;
+  if(sign>0){const l=it.lots.find(x=>x.lot===v.lot&&x.exp===v.exp);if(l)l.q+=v.q;else it.lots.push({lot:v.lot,exp:v.exp,q:v.q});lots=[{lot:v.lot,exp:v.exp,q:v.q}]}
+  else lots=lotCut(v.plan);
   localStorage.setItem('hd2By:'+S.hcode,v.by);
-  S.stock.log.unshift({at:new Date().toISOString(),type:sign>0?'รับเข้า'+(v.lot?' ล็อต '+v.lot:''):'เบิกออก ('+v.why+')',lines:[{id:v.id,q:sign*v.q}],by:v.by,from:DEV()});
+  S.stock.log.unshift({at:new Date().toISOString(),type:(sign>0?'รับเข้า (':'เบิกออก (')+v.why+')',lines:[{id:it.id,q:sign*v.q,lots}],by:v.by,from:DEV(),...(v.ref?{ref:v.ref}:{})});
   save();renderStock();
 }
 
