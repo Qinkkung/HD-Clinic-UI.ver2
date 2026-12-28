@@ -171,7 +171,7 @@ window.HD_CARD_READER = async () => ({ cid: '1234567890123' /* เลขบั�
   recs: [ {id, date, pi, u /*เตียง 0-based*/, shift, tS, tE, ..., right:'C'|'S'|'U'|'X', acc:'O'|'I',
            hct, hctD, st, recNo, appr, reason, pkg} ],
   hct:  { [hn]: {v, d} },   // Hct ล่าสุดของแต่ละคน
-  pts:  { [hn]: {...ข้อมูลที่แก้จากหน้าทะเบียน, dr:'แพทย์', nr:'พยาบาล', img:'รหัสรูป', status:'active'|'out', outType, outD, cm:{[index]:'ปี/เดือน'}} },
+  pts:  { [hn]: {...ข้อมูลที่แก้จากหน้าทะเบียน, dr:'แพทย์', nr:'พยาบาล' /*มีเฉพาะที่เลือกเอง ไม่มี = ใช้ชื่อจากบันทึก HD ล่าสุด*/, img:'รหัสรูป' /*ไม่มี = แสดงภาพวาด*/, status:'active'|'out', outType, outD, cm:{[index]:'ปี/เดือน'}} },
   pkgs: [ {id, name, at, ids:[recId], st, result} ],
   log: [], sks: 'YYYY-MM-DD' /*ตรวจ สกส. ล่าสุด*/, defSend: 'Y', seq: 4300,
   stock: { items:[{id, nm, unit, min, grp:'free'|'hosp'|'sup', kind:'esa'|'dz'|'', use, imgs:[รหัสรูป], off /*ลบแล้ว*/, lots:[{lot, exp, q}]}], log:[{at, type, lines, by, from}], cnt /*ใบนับที่กรอกค้าง {v,n}*/, l47 /*ใส่รายการจากใบนับแล้ว*/ },

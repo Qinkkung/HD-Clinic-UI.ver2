@@ -924,3 +924,6 @@ table.g.ro tbody tr{cursor:default}
 .skbar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;justify-content:space-between}.skbar .search{flex:1 1 240px;max-width:380px;min-width:0}
 .skbtn{display:flex;gap:8px}
 @media (max-width:767px){.skbar .search{flex:1 1 100%;max-width:none}.skbtn{width:100%}.skbtn .btn{flex:1 1 auto;padding:0 8px;font-size:15px;white-space:nowrap}}
+/*b400 รูปวาดแทนรูปถ่าย · ชื่อพยาบาล แพทย์ ท้ายตารางทะเบียน */
+.thb .face{width:100%;height:100%;border-radius:50%;display:block}
+.lnk.who{white-space:nowrap}.lnk.who.has{color:var(--ink)}

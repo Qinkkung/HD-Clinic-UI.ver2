@@ -324,8 +324,8 @@ document.addEventListener('change',e=>{if(e.target.name==='nd'){const z=$('#dzIt
 const staffSel=(id,v)=>{v=v||localStorage.getItem('hd2By:'+S.hcode)||'';const L=S.staff.includes(v)||!v?S.staff:[...S.staff,v];
   return `<select class="in" id="${id}" data-staff><option value="">— เลือกชื่อ —</option>${L.map(n=>`<option ${n===v?'selected':''}>${esc(n)}</option>`).join('')}<option value="__new">+ เพิ่มชื่อใหม่…</option></select>`};
 /* แพทย์ / พยาบาลประจำตัวผู้ป่วย: แพทย์จาก config › แพทย์และยา, พยาบาลจากรายชื่อบุคลากร (ไม่ใส่ชื่อให้ล่วงหน้า) */
-const whoSel=(id,kind,v='')=>{const B=kind==='doc'?(S0().docs||[]).filter(d=>d.on!==false).map(d=>d.n):S.staff;const L=!v||B.includes(v)?B:[...B,v];
-  return `<select class="in" id="${id}" ${kind==='doc'?'data-docs':'data-staff'}><option value="">— ไม่ระบุ —</option>${L.map(n=>`<option ${n===v?'selected':''}>${esc(n)}</option>`).join('')}<option value="__new">+ เพิ่มชื่อใหม่…</option></select>`};
+const whoSel=(id,kind,v='',auto='')=>{const B=kind==='doc'?(S0().docs||[]).filter(d=>d.on!==false).map(d=>d.n):S.staff;const L=!v||B.includes(v)?B:[...B,v];
+  return `<select class="in" id="${id}" ${kind==='doc'?'data-docs':'data-staff'}><option value="">${auto?esc(auto)+' (จาก HD ล่าสุด)':'— ไม่ระบุ —'}</option>${L.map(n=>`<option ${n===v?'selected':''}>${esc(n)}</option>`).join('')}<option value="__new">+ เพิ่มชื่อใหม่…</option></select>`};
 document.addEventListener('change',async e=>{const dl=e.target.closest('select[data-docs]');if(!dl||dl.value!=='__new')return;
   const n=await ask({title:'เพิ่มชื่อแพทย์',body:'<label class="f">ชื่อ - สกุล<input class="in" id="nS" autofocus></label>',
     buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'เพิ่ม',cls:'pri',value:o=>$('#nS',o).value.trim(),check:o=>!!$('#nS',o).value.trim()}]});
@@ -884,6 +884,19 @@ async function outPt(i,kind){const p=pt(i);const o=S.pts[p.hn]||{};
 
 /* ================= ทะเบียน ================= */
 let regTab='reg';
+/* รูปวาดแทนคนไข้ที่ยังไม่มีรูปถ่าย: วาดตามเพศและ HN คนเดิมได้หน้าเดิมเสมอ ไม่ได้เก็บลงข้อมูล ใส่รูปถ่ายแล้วรูปนี้หายไป */
+const sexOf=p=>p.sex||(/^(นางสาว|นาง|น\.ส\.|ด\.ญ\.)/.test(p.name)?'หญิง':/^(นาย|ด\.ช\.|พระ)/.test(p.name)?'ชาย':'');
+function face(p){
+  let h=7;for(const c of String(p.hn))h=(h*31+c.charCodeAt(0))>>>0;const pick=(a,k)=>a[(h>>>k)%a.length];
+  const x=sexOf(p),sk=pick(['#F0C9A4','#E3B48C','#D29F76'],2),hr=pick(['#2F2A28','#4A3F3A','#8A8683','#B9B6B2'],5),bg=pick(['#DCE8F3','#E3EDE2','#F1E8DA','#E9E3EF','#DDEBEA'],8),sh=pick(['#6F8FAF','#7D9C86','#A98B76','#8C83A8','#5F8C8E'],11),v=(h>>>14)%3;
+  const back=x!=='หญิง'?'':['<path d="M12 23C11 9 37 9 36 23L37 35H11Z"/>','<path d="M11 24C10 8 38 8 37 24L36 30H12Z"/>','<circle cx="24" cy="7.5" r="4.6"/>'][v];
+  const top=!x?'':x==='หญิง'?'<path d="M13.6 22C12.5 9 35.500 9 34.400 22C32 19 30 16 28.500 14C25 17.500 18 18.500 13.600 22Z"/>'
+    :['<path d="M14 20C12.500 8.500 35.500 8.500 34 20L32.200 16.500C27 15 21 15 15.800 16.500Z"/>','<path d="M14 21C12 8 34 7 34 20L31.500 15.500C26 17 20 15 17.500 14.500Z"/>','<path d="M13.900 22C12.800 17 14 14 16.500 12.800L16 20ZM34.100 22C35.200 17 34 14 31.500 12.800L32 20Z"/>'][v];
+  const gl=(h>>>17)%3===0?'<g fill="none" stroke="#4B5663" stroke-width="1"><circle cx="20" cy="22.500" r="3"/><circle cx="28" cy="22.500" r="3"/><path d="M23 22.500h2"/></g>':'';
+  return `<svg class="face" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="${bg}"/><g fill="${hr}">${back}</g><path d="M7 48C8 38 16 35.500 24 35.500S40 38 41 48Z" fill="${sh}"/><path d="M20 29h8v7.500a4 4 0 0 1-8 0Z" fill="${sk}"/><ellipse cx="24" cy="22" rx="9.800" ry="11" fill="${sk}"/><g fill="${hr}">${top}</g><g fill="#3A3330"><circle cx="20" cy="22.700" r="1.100"/><circle cx="28" cy="22.700" r="1.100"/></g><path d="M20.800 27.500Q24 30 27.200 27.500" fill="none" stroke="#8C5A45" stroke-width="1.200" stroke-linecap="round"/>${gl}</svg>`}
+/* พยาบาลและแพทย์ในทะเบียน: เลือกเองไว้ใช้ตามนั้น ไม่ได้เลือกใช้ชื่อจากบันทึก HD ครั้งล่าสุดที่มีชื่อ */
+const lastWho=(i,k)=>{let m='',n='';S.recs.forEach(r=>{const t=r.date+(r.tS||'');if(r.pi===i&&r[k]&&t>=m){m=t;n=r[k]}});return n};
+const whoOf=p=>({nr:p.nr||lastWho(p.i,'nurse'),dr:p.dr||lastWho(p.i,'doc')});
 function renderReg(){
   const due=new Date(S.sks||TODAY);due.setDate(due.getDate()+15);const over=!S.sks||iso(due)<=TODAY;
   $('#main').innerHTML=`<div class="tabs"><button type="button" data-r="reg" class="${regTab==='reg'?'on':''}">ทะเบียน</button><button type="button" data-r="ref" class="${regTab==='ref'?'on':''}">ผู้ป่วยส่งต่อ</button></div>
@@ -895,21 +908,21 @@ function renderReg(){
       <button class="btn pri" id="aGo" type="button">ค้นหา</button></div><div id="aOut" role="status"></div>`
     :`<div class="row rsr"><label class="f search" style="flex:1">ค้นหาชื่อหรือ HN<input class="in" id="rq" autocomplete="off" placeholder="พิมพ์ชื่อหรือ HN"></label>
       <label class="f" style="width:170px">สิทธิ์<select class="in" id="rr"><option value="">ทุกสิทธิ์</option>${Object.keys(RTN).map(k=>`<option value="${k}">${k} ${RTN[k]}</option>`).join('')}</select></label>
-      ${[['rd','แพทย์','dr'],['rn','พยาบาล','nr']].map(([id,l,k])=>`<label class="f" style="width:170px">${l}<select class="in" id="${id}"><option value="">ทุกคน</option>${[...new Set(D.P.map((_,i)=>pt(i)[k]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'th')).map(n=>`<option value="=${esc(n)}">${esc(n)}</option>`).join('')}<option value="-">ยังไม่ระบุ</option></select></label>`).join('')}
+      ${[['rn','พยาบาล','nr'],['rd','แพทย์','dr']].map(([id,l,k])=>`<label class="f" style="width:170px">${l}<select class="in" id="${id}"><option value="">ทุกคน</option>${[...new Set(D.P.map((_,i)=>whoOf(pt(i))[k]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'th')).map(n=>`<option value="=${esc(n)}">${esc(n)}</option>`).join('')}<option value="-">ยังไม่ระบุ</option></select></label>`).join('')}
       <button class="btn" id="newPt" type="button" style="align-self:flex-end">เพิ่มผู้ป่วยใหม่</button></div>`}
-    <div class="tw mt2"><table class="g"><thead><tr>${regTab==='ref'?'<th></th>':''}<th>hreg</th><th>hn</th><th>name</th><th>แพทย์</th><th>พยาบาล</th><th>flag</th><th>T</th><th>last sess</th><th class="c">u</th><th class="c">sh</th><th class="n">BF</th><th class="c">PT</th><th class="n">payrate</th><th>Last Update</th><th>Auth Code</th></tr></thead><tbody id="rl" class="${PT_EDIT?'':'ro'}"></tbody></table></div>
+    <div class="tw mt2"><table class="g"><thead><tr>${regTab==='ref'?'<th></th>':''}<th>hreg</th><th>hn</th><th>name</th><th>flag</th><th>T</th><th>last sess</th><th class="c">u</th><th class="c">sh</th><th class="n">BF</th><th class="c">PT</th><th class="n">payrate</th><th>Last Update</th><th>Auth Code</th><th>พยาบาล</th><th>แพทย์</th></tr></thead><tbody id="rl" class="${PT_EDIT?'':'ro'}"></tbody></table></div>
     <p class="muted mt2">${regTab==='reg'?'คนไข้ทั้งหมดของหน่วย รวมคนที่เคยฟอกแล้วย้ายไป'+(PT_EDIT?' · คลิกชื่อเพื่อดูหรือแก้ข้อมูล':''):'ตารางนี้คือคนไข้ที่จำหน่ายหรือส่งต่อไปแล้ว กด เลือก เพื่อรับกลับเข้ามา'}</p></div>
   ${regTab==='ref'?'':`<div class="panel sksbox"><button class="btn pri" id="sks" type="button" style="width:100%">ตรวจ สกส.</button>
-    <p class="muted" style="margin:8px 0 0">ปรับปรุงข้อมูลล่าสุด<br><b class="num">${th(S.sks)}</b></p>
+    <p class="muted" style="margin:8px 0 0">ปรับปรุงข้อมูลล่าสุด<br><b class="num">${S.sks?th(S.sks):'–'}</b></p>
     <p class="muted" style="margin:6px 0">ต้องกดทุก 15 วัน คนไข้ที่รับใหม่จึงจะเข้าฐานข้อมูลกลาง</p>
     ${!S.sks?'<div class="bad">ยังไม่เคยปรับปรุงข้อมูล</div>':over?`<div class="bad">เลยกำหนดแล้ว (ครบ ${th(iso(due))})</div>`:`<div class="ok">ครั้งถัดไป ${th(iso(due))}</div>`}</div>`}
   </div></div>`;
   $$('[data-r]').forEach(b=>b.onclick=()=>{regTab=b.dataset.r;renderReg()});
   const inRef=regTab==='ref';
   const draw=()=>{const q=inRef?'':$('#rq').value.trim().toLowerCase(),rr=inRef?'':$('#rr').value,who=(id,n)=>{const v=$(id).value;return !v||(v==='-'?!n:'='+n===v)};
-    const L=inRef?referHits(referVal()):D.P.map((_,i)=>pt(i)).filter(p=>(!q||p.hn.includes(q)||p.name.toLowerCase().includes(q))&&(!rr||p.right===rr)&&who('#rd',p.dr)&&who('#rn',p.nr));
+    const L=inRef?referHits(referVal()):D.P.map((_,i)=>pt(i)).filter(p=>(!q||p.hn.includes(q)||p.name.toLowerCase().includes(q))&&(!rr||p.right===rr)&&who('#rd',whoOf(p).dr)&&who('#rn',whoOf(p).nr));
     $('#rl').innerHTML=L.map(p=>{const l=lastSess(p.i);const r=S.recs.filter(x=>x.pi===p.i).sort((a,b)=>b.date.localeCompare(a.date))[0];const f=fee(p.right).fee;const o=S.pts[p.hn]||{};
-      return `<tr data-i="${p.i}" class="${p.status!=='active'?'out':''}">${inRef?`<td class="c">${p.status!=='active'?`<button class="btn sm" data-pick="${p.i}" type="button">เลือก</button>`:'ฟอกอยู่'}</td>`:''}<td>${esc(S.hcode||'-')}</td><td class="num">${p.hn}</td><td class="${green(p.right,p.hn)?'gov':''}"><div class="ptn"><button type="button" class="thb rd" data-who="${p.i}" aria-label="รูป แพทย์ และพยาบาลของ ${esc(p.name)}">${p.img?`<img data-img="${p.img}" alt="">`:noPic}</button>${esc(p.name)}</div></td>${[p.dr,p.nr].map(n=>`<td><button type="button" class="lnk who" data-who="${p.i}">${n?esc(n):'+ ใส่ชื่อ'}</button></td>`).join('')}<td class="c">${p.status!=='active'?'E':''}</td><td></td><td class="num">${l?th(l)+' '+(r?.tS||''):''}</td><td class="c num">${r?pad(r.u+1):''}</td><td class="c">${r?r.shift:''}</td><td class="n num">${r?.bfr||''}</td><td class="c">${rtTag(p.right)}</td><td class="n num">${f==null?'':f}</td><td class="num">${o.upd?th(o.upd):''}</td><td class="num">${esc(o.auth||'')}</td></tr>`}).join('')||`<tr><td colspan="${inRef?16:15}" class="empty"><div class="rnone">${inRef?($('#aH').value.trim()||$('#aN').value.trim()?'ไม่พบในหน่วยนี้':'ยังไม่มีคนไข้ที่จำหน่ายหรือส่งต่อ'):D.P.length?'ไม่พบชื่อที่ค้นหา':'หน่วยนี้ยังไม่มีผู้ป่วยในทะเบียน กด เพิ่มผู้ป่วยใหม่ เพื่อเริ่ม'}</div></td></tr>`;
+      return `<tr data-i="${p.i}" class="${p.status!=='active'?'out':''}">${inRef?`<td class="c">${p.status!=='active'?`<button class="btn sm" data-pick="${p.i}" type="button">เลือก</button>`:'ฟอกอยู่'}</td>`:''}<td>${esc(S.hcode||'-')}</td><td class="num">${p.hn}</td><td class="${green(p.right,p.hn)?'gov':''}"><div class="ptn"><button type="button" class="thb rd" data-who="${p.i}" aria-label="รูป แพทย์ และพยาบาลของ ${esc(p.name)}">${p.img?`<img data-img="${p.img}" alt="">`:face(p)}</button>${esc(p.name)}</div></td><td class="c">${p.status!=='active'?'E':''}</td><td></td><td class="num">${l?th(l)+' '+(r?.tS||''):''}</td><td class="c num">${r?pad(r.u+1):''}</td><td class="c">${r?r.shift:''}</td><td class="n num">${r?.bfr||''}</td><td class="c">${rtTag(p.right)}</td><td class="n num">${f==null?'':f}</td><td class="num">${o.upd?th(o.upd):''}</td><td class="num">${esc(o.auth||'')}</td>${(w=>[w.nr,w.dr])(whoOf(p)).map(n=>`<td><button type="button" class="lnk who${n?' has':''}" data-who="${p.i}">${n?esc(n):'+ เลือกชื่อ'}</button></td>`).join('')}</tr>`}).join('')||`<tr><td colspan="${inRef?16:15}" class="empty"><div class="rnone">${inRef?($('#aH').value.trim()||$('#aN').value.trim()?'ไม่พบในหน่วยนี้':'ยังไม่มีคนไข้ที่จำหน่ายหรือส่งต่อ'):D.P.length?'ไม่พบชื่อที่ค้นหา':'หน่วยนี้ยังไม่มีผู้ป่วยในทะเบียน กด เพิ่มผู้ป่วยใหม่ เพื่อเริ่ม'}</div></td></tr>`;
     imgFill($('#rl'));
     if(PT_EDIT)$$('#rl tr[data-i]').forEach(tr=>tr.onclick=()=>ptForm(+tr.dataset.i))};
   if(inRef)referUI(draw);else{$('#rl').onclick=e=>{const w=e.target.closest('[data-who]');if(w)ptWho(+w.dataset.who,()=>{const v=['rq','rr','rd','rn'].map(k=>$('#'+k).value);renderReg();['rq','rr','rd','rn'].forEach((k,i)=>{const e=$('#'+k);e.value=v[i];if(e.selectedIndex<0)e.value=''});$('#rq').oninput()})};$('#rq').oninput=draw;$('#rr').onchange=$('#rd').onchange=$('#rn').onchange=draw}draw();
@@ -972,9 +985,10 @@ async function referDone(hn,name,right){
 /* เพิ่มคนเข้าทะเบียน (ต่อท้าย ลำดับเดิมไม่ขยับ) ref = ข้อมูลส่งต่อ */
 /* รูปผู้ป่วย แพทย์ และพยาบาลประจำตัว (S.pts[hn].img / .dr / .nr) แก้ได้จากตารางทะเบียน ช่องอื่นยังดูอย่างเดียว */
 async function ptWho(i,redraw){const p=pt(i);let box;
-  const v=await ask({title:'รูป แพทย์ และพยาบาล',body:`<div class="rfn">${esc(p.name)}</div><div class="muted">HN <b class="num">${esc(p.hn)}</b> · ${rtTag(p.right)} ${RTN[p.right]}</div>
+  const v=await ask({title:'รูป พยาบาล และแพทย์',body:`<div class="rfn">${esc(p.name)}</div><div class="muted">HN <b class="num">${esc(p.hn)}</b> · ${rtTag(p.right)} ${RTN[p.right]}</div>
     <div id="wI" class="mt"></div>
-    <div class="row mt two2"><label class="f">แพทย์${whoSel('wDr','doc',p.dr)}</label><label class="f">พยาบาล${whoSel('wNr','nur',p.nr)}</label></div>`,
+    <div class="row mt two2"><label class="f">พยาบาล${whoSel('wNr','nur',p.nr,lastWho(i,'nurse'))}</label><label class="f">แพทย์${whoSel('wDr','doc',p.dr,lastWho(i,'doc'))}</label></div>
+    <p class="muted mt2" style="margin-bottom:0">ไม่ต้องเลือกก็ได้ ระบบใช้ชื่อจากบันทึก HD ครั้งล่าสุดให้เอง</p>`,
     onOpen:o=>{enterNext(o);box=imgBox($('#wI',o),p.img?[p.img]:[],1)},
     buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'บันทึก',cls:'pri',value:o=>({dr:$('#wDr',o).value,nr:$('#wNr',o).value})}]});
   if(!v)return;let ids;try{ids=await box.save()}catch(e){return imgFail()}
@@ -1016,7 +1030,7 @@ async function newPatient(hn0='',ref=null){let box;
     <div class="row mt2 nrow"><label class="f">ว/ด/ป เกิด<input class="in" type="date" id="nB" max="${TODAY}"></label>
       <label class="f">เพศ<select class="in" id="nS"><option value=""></option><option>ชาย</option><option>หญิง</option></select></label>
       <label class="f">สิทธิ์ *<select class="in" id="nR">${ref?'<option value="">— เลือก —</option>':''}${Object.keys(RTN).map(k=>`<option value="${k}" ${!ref&&k==='X'?'selected':''}>${k} ${RTN[k]}</option>`).join('')}</select></label></div>
-    <div class="row mt2 two2"><label class="f">แพทย์${whoSel('nDr','doc')}</label><label class="f">พยาบาล${whoSel('nNr','nur')}</label></div>
+    <div class="row mt2 two2"><label class="f">พยาบาล${whoSel('nNr','nur')}</label><label class="f">แพทย์${whoSel('nDr','doc')}</label></div>
     <div class="f mt2"><span class="muted">รูปผู้ป่วย</span><div id="nI"></div></div>
     <div id="nErr" class="mt2"></div>`,
     onOpen:o=>{box=imgBox($('#nI',o),[],1);enterNext(o);$('#nRead',o).onclick=()=>cardToForm(o)},
