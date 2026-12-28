@@ -989,3 +989,13 @@ table.g.ro tbody tr{cursor:default}
   .mvt td,.mvt th,.stc td,.stc th{padding-left:5px;padding-right:5px;font-size:14px}.nbd{margin-left:2px}}
 @media print{.ksg{display:none!important}}
 @media (max-width:767px){.mvt th:nth-child(4),.mvt td:nth-child(4){width:64px}.mvt td:nth-child(2){white-space:normal}.mvt td:first-child{white-space:normal;width:52px}}
+/*b470 กันที่ให้ scroll bar ทุกหน้า หน้าจอไม่ขยับตอนเปลี่ยนหน้า · เบิกออกหลายรายการ */
+@media screen and (min-width:768px){main.wrap,main.wrap.fit{scrollbar-gutter:stable;padding-right:calc(max(20px,(100% - 1880px)/2) - var(--sbw,0px))}}
+@media screen and (max-width:767px){html{scrollbar-gutter:stable}}
+.iss .bd{scrollbar-gutter:stable}
+.ol{border:1px solid var(--line);border-radius:var(--r);overflow:hidden}.ol .empty{border:0}
+.olr{display:flex;gap:12px;align-items:center;padding:8px 12px;border-top:1px solid var(--line)}.olr:first-child{border-top:0}.olr.on{background:#F1F8EF}
+.oln{flex:1;min-width:0;overflow-wrap:anywhere}.oln b{font-weight:600}.oln small{display:block;font-size:13px;color:var(--ink2)}.oln small:empty{display:none}.oln select{margin-top:6px;max-width:340px}
+.olq{display:flex;gap:4px;flex:none}.olq .btn{width:40px;min-width:0;padding:0;font-size:20px}.olq .in{width:64px;text-align:center}
+@media (max-width:767px){.olr{padding:8px;gap:8px}.olq .in{width:52px;padding:0 4px}}
+@supports not (scrollbar-gutter:stable){@media screen and (min-width:768px){main.wrap,main.wrap.fit{overflow-y:scroll}}}
