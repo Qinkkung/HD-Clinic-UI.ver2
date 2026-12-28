@@ -325,18 +325,19 @@ const staffSel=(id,v)=>{v=v||localStorage.getItem('hd2By:'+S.hcode)||'';const L=
   return `<select class="in" id="${id}" data-staff><option value="">— เลือกชื่อ —</option>${L.map(n=>`<option ${n===v?'selected':''}>${esc(n)}</option>`).join('')}<option value="__new">+ เพิ่มชื่อใหม่…</option></select>`};
 /* แพทย์ / พยาบาลประจำตัวผู้ป่วย: แพทย์จาก config › แพทย์และยา, พยาบาลจากรายชื่อบุคลากร (ไม่ใส่ชื่อให้ล่วงหน้า) */
 const whoSel=(id,kind,v='',auto='')=>{const B=kind==='doc'?(S0().docs||[]).filter(d=>d.on!==false).map(d=>d.n):S.staff;const L=!v||B.includes(v)?B:[...B,v];
-  return `<select class="in" id="${id}" ${kind==='doc'?'data-docs':'data-staff'}><option value="">${auto?esc(auto)+' (จาก HD ล่าสุด)':'— ไม่ระบุ —'}</option>${L.map(n=>`<option ${n===v?'selected':''}>${esc(n)}</option>`).join('')}<option value="__new">+ เพิ่มชื่อใหม่…</option></select>`};
-document.addEventListener('change',async e=>{const dl=e.target.closest('select[data-docs]');if(!dl||dl.value!=='__new')return;
+  return `<select class="in" id="${id}" ${kind==='doc'?'data-docs':'data-staff'}><option value="">${auto?esc(auto)+' (จาก HD ล่าสุด)':'— เลือกชื่อ —'}</option>${L.map(n=>`<option ${n===v?'selected':''}>${esc(n)}</option>`).join('')}<option value="__new">+ เพิ่มชื่อใหม่…</option></select>`};
+const pickBack=e=>e.dataset.p??([...e.options].find(o=>o.defaultSelected)?.value||'');
+document.addEventListener('change',async e=>{const dl=e.target.closest('select[data-docs]');if(!dl)return;if(dl.value!=='__new'){dl.dataset.p=dl.value;return}
   const n=await ask({title:'เพิ่มชื่อแพทย์',body:'<label class="f">ชื่อ - สกุล<input class="in" id="nS" autofocus></label>',
     buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'เพิ่ม',cls:'pri',value:o=>$('#nS',o).value.trim(),check:o=>!!$('#nS',o).value.trim()}]});
-  if(!n){dl.value='';return}
+  if(!n){dl.value=pickBack(dl);return}
   const D0=S0().docs=S0().docs||[],h=D0.find(d=>d.n===n);if(!h)D0.push({n,lic:'',on:true});else h.on=true;save();
-  if(![...dl.options].some(o=>o.value===n)){const o=document.createElement('option');o.textContent=n;dl.insertBefore(o,dl.lastElementChild)}dl.value=n});
-document.addEventListener('change',async e=>{const sl=e.target.closest('select[data-staff]');if(!sl||sl.value!=='__new')return;
+  if(![...dl.options].some(o=>o.value===n)){const o=document.createElement('option');o.textContent=n;dl.insertBefore(o,dl.lastElementChild)}dl.value=dl.dataset.p=n;dl.dispatchEvent(new Event('input',{bubbles:true}))});
+document.addEventListener('change',async e=>{const sl=e.target.closest('select[data-staff]');if(!sl)return;if(sl.value!=='__new'){sl.dataset.p=sl.value;return}
   const n=await ask({title:'เพิ่มชื่อบุคลากร',body:'<label class="f">ชื่อ - สกุล<input class="in" id="nS" autofocus></label>',
     buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'เพิ่ม',cls:'pri',value:o=>$('#nS',o).value.trim(),check:o=>!!$('#nS',o).value.trim()}]});
-  if(n){if(!S.staff.includes(n)){S.staff.push(n);save()}sl.insertAdjacentHTML('beforeend','');const o=document.createElement('option');o.textContent=n;sl.insertBefore(o,sl.lastElementChild);sl.value=n}
-  else sl.value=''});
+  if(n){if(!S.staff.includes(n)){S.staff.push(n);save()}sl.insertAdjacentHTML('beforeend','');const o=document.createElement('option');o.textContent=n;sl.insertBefore(o,sl.lastElementChild);sl.value=sl.dataset.p=n;sl.dispatchEvent(new Event('input',{bubbles:true}))}
+  else sl.value=pickBack(sl)});
 /* อ่านบัตรประชาชน
    ต่อเครื่องอ่านบัตรจริง: กำหนด window.HD_CARD_READER = async () => ({cid:'เลขบัตร 13 หลัก', name, ...})
    ระบบจะหา HN จากเลขบัตรในทะเบียน (ช่อง เลขประจำตัวประชาชน ในข้อมูลผู้ป่วย)
@@ -413,7 +414,7 @@ function renderBeds(){
   const firstEmpty=S.beds.findIndex(x=>!x);const rows=[];for(let u=0;u<S.nBeds;u++){
     const b=S.beds[u];const p=b?pt(b.pi):null;const rr=b?(b.right||p.right):'';const c=b?claimOf({...b,right:rr}):null;
     rows.push(`<tr data-u="${u}" class="${b?'':'emp'}"><td class="go"><button type="button" title="เปิดฟอร์มเตียง ${pad(u+1)}" aria-label="เปิดฟอร์มเตียง ${pad(u+1)}">&gt;</button></td>
-      <td class="u">${pad(u+1)}</td><td class="num">${b?p.hn:''}</td><td class="nm ${b&&green(rr,p.hn,b.date)?'gov':''}">${b?esc(p.name)+drTag(b,u):(u===firstEmpty?'<span class="empty">&gt; - - ว่าง - - &lt;</span>':'')}</td>
+      <td class="u">${pad(u+1)}</td><td class="num">${b?p.hn:''}</td><td class="nm ${b&&green(rr,p.hn,b.date)?'gov':''}">${b?`<div class="ptn">${ppic(p)}<span>${esc(p.name)}${drTag(b,u)}</span></div>`:(u===firstEmpty?'<span class="empty">&gt; - - ว่าง - - &lt;</span>':'')}</td>
       <td class="t num">${b?.tS||(b?': :':'')}</td>
       <td class="gA n num">${b?.wPre??''}</td><td class="gA n num">${b?.sPre||''}</td><td class="gA n num">${b?.dPre||''}</td><td class="gA c">${b?.bed||''}</td>
       <td class="t num">${b?.tE||(b?': :':'')}</td>
@@ -432,7 +433,7 @@ function renderBeds(){
     <div class="sumbox"><span>ผู้ป่วย ที่รับไว้<b class="num">${inBeds}</b> ราย</span><span>จำหน่ายแล้ววันนี้<b class="num">${done}</b> ราย</span><span>รวมบริการ<b class="num">${S.recs.length}</b> ราย</span></div>
   </div>
 `;
-  fitRows();
+  fitRows();imgFill($('#sheet'));
   $$('#sheet tbody tr').forEach(tr=>tr.onclick=()=>{const u=+tr.dataset.u;S.beds[u]?openForm({bed:u}):pickPatient(u)});
   $$('[name=defS]').forEach(r=>r.onchange=()=>{S.defSend=r.value;save()});
   if(pendPick){const t=pendPick;pendPick=null;pickPatient(t.toBed)}
@@ -529,7 +530,7 @@ const FOUT='#prog [data-go],#cfgBtn,#pickBtn,.tabs [data-t],.beds tbody tr,#wAle
 function readForm(ov){
   const v=id=>$('#'+id,ov).value.trim();const r=n=>($('[name='+n+']:checked',ov)||{}).value||'';
   const o={tS:v('tS'),tE:v('tE'),wPre:num(v('wPre')),wPost:num(v('wPost')),sPre:v('sPre'),dPre:v('dPre'),sPost:v('sPost'),dPost:v('dPost'),
-    mem:r('mem'),dzt:r('dzt'),bfr:v('bfr'),uf:v('uf'),nd:r('nd'),mode:v('mode').toUpperCase(),spec:v('spec'),va:r('va'),nurse:v('nurse'),doc:v('doc'),note:v('note'),
+    mem:r('mem'),dzt:r('dzt'),bfr:v('bfr'),uf:v('uf'),nd:r('nd'),mode:v('mode').toUpperCase(),spec:v('spec'),va:r('va'),nurse:v('nurse').replace('__new',''),doc:v('doc').replace('__new',''),note:v('note'),
     claim:r('claim')==='1',send:r('send')||'Y',right:ov.dataset.right,acc:ov.dataset.acc||'O'};
   o.drugs=$$('[data-dn]',ov).map((s,i)=>({...drugPick(s),q:$('[data-dq="'+i+'"]',ov).value}));
   o.labs=$$('[data-ln]',ov).map((s,i)=>({n:s.value,amt:$('[data-la="'+i+'"]',ov).value})).filter(l=>l.n||l.amt);
@@ -580,13 +581,13 @@ function openForm({bed,recId}){
       <div class="grp"><div class="gh">vascular access</div><div class="gb">${R('va',[['shunt','AVF เส้นจริง (shunt)'],['graft','AVF หลอดเลือดเทียม (graft)'],['perm','perm cath เส้นกึ่งถาวร'],['temp','temp cath เส้นชั่วคราวที่คอ (DLC)']],x.va)}</div></div>
     </div>
     <div class="fpane tOT" data-p="OT">
-      <div class="row" style="align-items:flex-start"><label class="f" style="flex:1;min-width:160px">พยาบาล<input class="in" id="nurse" value="${esc(x.nurse||'')}"></label><label class="f" style="flex:1;min-width:160px">แพทย์<input class="in" id="doc" list="docL" value="${esc(x.doc||'')}"><datalist id="docL">${(S0().docs||[]).filter(d=>d.on!==false).map(d=>`<option value="${esc(d.n)}">`).join('')}</datalist></label></div>
-      <label class="f mt2">หมายเหตุ<textarea class="in" id="note">${esc(x.note||'')}</textarea></label>
+      <label class="f">หมายเหตุ<textarea class="in" id="note">${esc(x.note||'')}</textarea></label>
     </div>
   </div>
   <div style="display:flex;flex-direction:column;gap:10px">
     <div class="right"><button type="button" class="rbar" id="rBtn" style="--rc:${rc}" title="กดเพื่อเปลี่ยนสิทธิ์">ใช้สิทธิ์ <span class="rbig" id="rCode">${x.right}</span> <span id="rTxt">${RTS[x.right]}</span><span class="chev">▾</span></button><button type="button" class="acc" id="aBtn" title="กดเพื่อเปลี่ยนบัญชี">บัญชี <span class="rt X" style="background:#555" id="aCode">${x.acc}</span> <span id="aTxt">${ACC[x.acc]||''}</span><span class="chev">▾</span></button></div>
     <div class="sendsel"><div class="rad"><label><input type="radio" name="send" value="Y" ${x.send!=='N'?'checked':''}>ส่งได้</label><label><input type="radio" name="send" value="N" ${x.send==='N'?'checked':''}>ยังไม่ส่ง</label></div><button type="button" class="btn" id="fCancel">ยกเลิก</button><button type="button" class="btn pri" id="fSave">บันทึก</button></div>
+    <div class="row two2 fwho"><label class="f">พยาบาล${whoSel('nurse','nur',x.nurse||'')}</label><label class="f">แพทย์${whoSel('doc','doc',x.doc||'')}</label></div>
     ${x.reason&&(x.st==='fix')?`<div class="bad"><b>ไม่ผ่านจากผลตอบรับ:</b> ${esc(x.reason)}</div>`:''}
     <div class="money hd"><div class="mh">HD <span class="muted" style="font-weight:500" id="feeR">อัตรา ${f.fee==null?'ยังไม่ตั้ง':Number(f.fee).toLocaleString()}</span><span class="amt">รวม <span id="mHd" class="num"></span> บาท</span></div>
       <div class="mb"><div class="row"><div class="rad"><label><input type="radio" name="claim" value="1" ${x.claim?'checked':''}>เบิก</label><label><input type="radio" name="claim" value="0" ${!x.claim?'checked':''}>ไม่เบิก</label></div>
@@ -674,8 +675,8 @@ async function saveForm(ov,{bed,recId}){
       buttons:[{label:'บันทึกต่อ',value:true},{label:'กลับไปใส่ Spec Cond',cls:'pri',value:false,cancel:true}]});
     if(!go){$('.ftabs [data-p=HD]',ov).click();$('#spec',ov).focus();return}
   }
-  const tot=$('#mTot',ov).textContent;
-  const ok=await ask({title:'บันทึกการฟอก',body:`<table class="g" style="margin-bottom:10px"><tr><th>เวลา</th><td class="num">${tS||'-'} – ${tE||'ยังไม่จำหน่าย'}</td></tr><tr><th>รวมเบิก</th><td class="num">${tot} บาท</td></tr><tr><th>ส่ง</th><td>${send==='Y'?'ส่งได้':'ยังไม่ส่ง'}</td></tr></table>
+  const tot=$('#mTot',ov).textContent,whoT=k=>esc(v(k).replace('__new',''))||'<span class="badt">ยังไม่ได้เลือก</span>';
+  const ok=await ask({title:'บันทึกการฟอก',body:`<table class="g" style="margin-bottom:10px"><tr><th>เวลา</th><td class="num">${tS||'-'} – ${tE||'ยังไม่จำหน่าย'}</td></tr><tr><th>พยาบาล</th><td>${whoT('nurse')}</td></tr><tr><th>แพทย์</th><td>${whoT('doc')}</td></tr><tr><th>รวมเบิก</th><td class="num">${tot} บาท</td></tr><tr><th>ส่ง</th><td>${send==='Y'?'ส่งได้':'ยังไม่ส่ง'}</td></tr></table>
     <div class="warn">ค่า HD และ EPO จะเบิกได้ตามที่เรียกเก็บ แต่ไม่เกินอัตราที่กำหนด ค่ารักษาจะถูกปรับตามเกณฑ์โดยไม่มีการแจ้งเตือน ถ้าต้องการแก้ไขหลังส่ง ให้ใช้ระบบอุทธรณ์</div>
     ${tE?'<p class="muted mt2">มีเวลาจำหน่ายแล้ว ชื่อจะย้ายจากตารางเตียงไปที่ <b>บันทึกรวม</b>'+(send==='N'?' ยังไม่ส่งเบิก เปิดกรอกต่อได้โดยกด <b>E</b> ที่นั่น':'')+'</p>':'<p class="muted mt2">ยังไม่มีเวลาจำหน่าย ชื่อจะอยู่ในตารางเตียงต่อ</p>'}`,
     buttons:[{label:'กลับไปแก้ไข',value:false,cancel:true},{label:'บันทึก',cls:'pri',value:true}]});
@@ -739,10 +740,11 @@ function renderSum(){
   <div class="row mt"><span class="daytag">รายงานวันที่ ${th(selDay)}</span><button class="btn" id="openDoc" type="button">เปิดเอกสาร</button><span class="muted">ส่งได้ <b class="num">${dayAll.length-nN}</b> ราย</span>${nN?`<label class="chk"><input type="checkbox" id="showN" ${sumShowN?'checked':''}>แสดงที่ยังไม่ส่งด้วย (${nN})</label>`:''}</div>
   <div class="tw mt2"><table class="g"><thead><tr><th></th><th>hreg</th><th>hn</th><th>ชื่อ</th><th class="c">U</th><th class="c">เวร</th><th class="c">เริ่ม</th><th class="c">ถึง</th><th class="c">เบิก</th><th class="c">บัญชี</th><th class="n">เบิกเพิ่ม</th><th class="c">ส่ง</th><th>เลขรับ</th><th>เลขอนุมัติ</th><th>สถานะ</th></tr></thead><tbody>
   ${list.map(r=>{const p=pt(r.pi);const c=claimOf(r);return `<tr class="${['fix','resend','wait'].includes(r.st)?r.st:''}" data-id="${r.id}"><td class="go" style="padding:2px"><button type="button" class="btn sm" data-e="${r.id}" title="แก้ไข" ${['wait','packed','pass'].includes(r.st)?'disabled':''}>E</button></td>
-    <td>${esc(S.hcode||'-')}</td><td class="num">${p.hn}</td><td class="${green(r.right,p.hn,r.date,r)?'gov':''}">${esc(p.name)}${drTag(r)}</td><td class="c num">${pad(r.u+1)}</td><td class="c">${r.shift||''}</td><td class="c num">${r.tS||''}</td><td class="c num">${r.tE||''}</td><td class="c">${rtTag(r.right)}</td><td class="c">${r.acc||'O'}</td>
+    <td>${esc(S.hcode||'-')}</td><td class="num">${p.hn}</td><td class="${green(r.right,p.hn,r.date,r)?'gov':''}"><div class="ptn">${ppic(p)}<span>${esc(p.name)}${drTag(r)}</span></div></td><td class="c num">${pad(r.u+1)}</td><td class="c">${r.shift||''}</td><td class="c num">${r.tS||''}</td><td class="c num">${r.tE||''}</td><td class="c">${rtTag(r.right)}</td><td class="c">${r.acc||'O'}</td>
     <td class="n num">${c.unset&&!c.total?'ยังไม่ตั้ง':money(c.total)}</td><td class="c">${r.send==='N'?'N':'Y'}</td><td class="num">${r.recNo||''}</td><td class="num">${esc(r.appr||'')}</td><td>${stTag(r.st)}${r.reason?` <span class="muted">${r.st==='fix'?'':'ครั้งก่อนไม่ผ่าน: '}${esc(r.reason)}</span>`:''}</td></tr>`}).join('')||'<tr><td colspan="15" class="empty">ไม่มีรายการที่ส่งได้ในวันนี้</td></tr>'}
   </tbody></table></div>
   <div class="legend mt2"><span><span class="st" style="background:var(--gov)">ชื่อสีเขียว</span> ข้าราชการ อ่านบัตรแล้ว</span><span>สีแถว:</span><span><span class="st fix">ต้องแก้ไข</span> ไม่ผ่าน กด E เพื่อแก้</span><span><span class="st resend">แก้แล้ว รอส่ง</span> แก้แล้ว รอจัดเก็บและส่งอีกรอบ</span><span><span class="st wait">ส่งแล้ว รอตอบ</span></span><span><span class="st">ผ่าน</span> ไม่มีสี มีเลขรับ</span></div>`;
+  imgFill($('#main'));
   $$('.daysum tbody tr').forEach(tr=>tr.onclick=()=>{selDay=tr.dataset.d;renderSum()});
   if($('#showN'))$('#showN').onchange=e=>{sumShowN=e.target.checked;renderSum()};
   $$('[data-e]').forEach(b=>b.onclick=e=>{e.stopPropagation();openRec(b.dataset.e)});
@@ -897,6 +899,8 @@ function face(p){
 /* พยาบาลและแพทย์ในทะเบียน: เลือกเองไว้ใช้ตามนั้น ไม่ได้เลือกใช้ชื่อจากบันทึก HD ครั้งล่าสุดที่มีชื่อ */
 const lastWho=(i,k)=>{let m='',n='';S.recs.forEach(r=>{const t=r.date+(r.tS||'');if(r.pi===i&&r[k]&&t>=m){m=t;n=r[k]}});return n};
 const whoOf=p=>({nr:p.nr||lastWho(p.i,'nurse'),dr:p.dr||lastWho(p.i,'doc')});
+/* รูปหน้าชื่อในตาราง: รูปถ่ายถ้ามี ไม่มีใช้รูปวาด */
+const ppic=p=>`<span class="ppic">${p.img?`<img data-img="${p.img}" alt="">`:face(p)}</span>`;
 function renderReg(){
   const due=new Date(S.sks||TODAY);due.setDate(due.getDate()+15);const over=!S.sks||iso(due)<=TODAY;
   $('#main').innerHTML=`<div class="tabs"><button type="button" data-r="reg" class="${regTab==='reg'?'on':''}">ทะเบียน</button><button type="button" data-r="ref" class="${regTab==='ref'?'on':''}">ผู้ป่วยส่งต่อ</button></div>

@@ -927,3 +927,8 @@ table.g.ro tbody tr{cursor:default}
 /*b400 รูปวาดแทนรูปถ่าย · ชื่อพยาบาล แพทย์ ท้ายตารางทะเบียน */
 .thb .face{width:100%;height:100%;border-radius:50%;display:block}
 .lnk.who{white-space:nowrap}.lnk.who.has{color:var(--ink)}
+/*b410 รูปหน้าชื่อในตารางบันทึก HD · พยาบาล แพทย์ ในฟอร์ม */
+.ppic{flex:none;width:32px;height:32px;border-radius:50%;overflow:hidden;background:#F1F4F7;display:block}
+.ppic img,.ppic .face{width:100%;height:100%;object-fit:cover;display:block}
+.beds .ptn{padding:0;gap:6px}.beds .ppic{width:min(32px,calc(var(--rowH,32px) - 4px));height:min(32px,calc(var(--rowH,32px) - 4px))}
+.fwho{flex-wrap:nowrap}.fwho .f{flex:1 1 0;min-width:0}.fwho select{width:100%}
