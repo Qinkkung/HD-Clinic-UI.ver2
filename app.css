@@ -951,3 +951,4 @@ table.g.ro tbody tr{cursor:default}
 @media (max-width:560px){.svh{grid-template-columns:1fr}.svt{font-size:18px}.svf{gap:14px;padding:0 12px}}
 @media (prefers-reduced-motion:reduce){.svc1.wt::after{animation:none;width:100%}}
 @media (max-width:767px){.f10{display:none}}
+.svb em{grid-column:1/-1;font-style:normal;font-size:15px;color:var(--ink2);padding-left:12px;overflow-wrap:anywhere}.svb small{font-size:14px;color:var(--ink2);white-space:nowrap}

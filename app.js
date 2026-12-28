@@ -339,7 +339,8 @@ document.addEventListener('change',async e=>{const sl=e.target.closest('select[d
   if(n){if(!S.staff.includes(n)){S.staff.push(n);save()}sl.insertAdjacentHTML('beforeend','');const o=document.createElement('option');o.textContent=n;sl.insertBefore(o,sl.lastElementChild);sl.value=sl.dataset.p=n;sl.dispatchEvent(new Event('input',{bubbles:true}))}
   else sl.value=pickBack(sl)});
 /* บันทึกการใช้บริการผ่านบัตรฯ (F10 หรือปุ่ม อ่านบัตร) ตามโปรแกรมเดิม
-   F10 ครั้งที่ 1 = เข้า/เริ่ม · ครั้งที่ 2 = ออก/เสร็จ · ครั้งที่ 3 = ติดต่อเครื่อง EDC ได้ Approve Code ชื่อเป็นสีเขียว
+   F10 ครั้งที่ 1 = เข้า/เริ่ม · ครั้งที่ 2 = ออก/เสร็จ แล้วติดต่อเครื่อง EDC ต่อทันที ได้ Approve Code ชื่อเป็นสีเขียว
+   ไม่มียอดเบิก (เลือกไม่เบิก และไม่มียา) = ไม่ติดต่อเครื่อง · สิทธิ์อื่น = แจ้งว่าไม่ใช่ข้าราชการ ไม่มี Approve Code
    เก็บที่ S.svc['HN|วันที่'] = {cid,in,out,amt,appr,edc}
    ต่อเครื่องอ่านบัตรจริง: window.HD_CARD_READER = async () => ({cid:'เลขบัตร 13 หลัก', name, ...}) หา HN จากเลขบัตรในทะเบียน
    ต่อเครื่อง EDC จริง: window.HD_EDC = async ({hcode,hn,cid,name,date,in,out,hd,epo,total}) => ({appr:'เลขที่เครื่องปริ้น'}) ไม่สำเร็จให้ throw
@@ -361,18 +362,19 @@ async function readCard(){
     if(form&&k!==i)return info('บัตรไม่ตรงกับผู้ป่วย',`บัตรนี้เป็นของ <b>${esc(pt(k).name)}</b><br>แต่ฟอร์มที่เปิดอยู่คือ <b>${esc(pt(i).name)}</b>`);
     i=k;
   }
-  if(i!=null&&!form&&!cid&&(svcSrc(i).right||pt(i).right)!=='C')i=null;
-  if(i==null){
-    const L=S.beds.map((b,u)=>b&&{b,u,p:pt(b.pi)}).filter(Boolean).filter(x=>(x.b.right||x.p.right)==='C');
-    if(!L.length)return info('ยังไม่มีผู้ป่วยให้บันทึก','รับผู้ป่วยสิทธิ์ข้าราชการเข้าเตียงก่อน แล้วกด '+F10T());
-    i=await ask({title:'เลือกผู้ป่วยที่ถือบัตร',body:`<label class="f">ผู้ป่วย<select class="in" id="cP">${L.map(({b,u,p})=>`<option value="${b.pi}">เตียง ${pad(u+1)} · ${p.hn} ${esc(p.name)}</option>`).join('')}</select></label>`,
+  const pick=async()=>{const L=S.beds.map((b,u)=>b&&{b,u,p:pt(b.pi)}).filter(Boolean);
+    if(!L.length){await info('ยังไม่มีผู้ป่วยให้บันทึก','รับผู้ป่วยเข้าเตียงก่อน แล้วกด '+F10T());return null}
+    const v=await ask({title:'เลือกผู้ป่วยที่ถือบัตร',body:`<label class="f">ผู้ป่วย<select class="in" id="cP">${L.map(({b,u,p})=>`<option value="${b.pi}">เตียง ${pad(u+1)} · ${p.hn} ${esc(p.name)} (${b.right||p.right})</option>`).join('')}</select></label>`,
       buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'เลือก',cls:'pri',value:o=>+$('#cP',o).value}]});
-    if(i==null)return;S.cur=i;save();
-  }
+    if(v!=null){S.cur=v;save()}return v};
+  if(i==null&&(i=await pick())==null)return;
   const src=svcSrc(i),p=pt(i);
   if(!src)return info('ยังไม่ได้รับเข้าเตียง',`<b>${esc(p.name)}</b> ยังไม่มีรายการฟอกวันนี้<br>รับเข้าเตียงก่อน แล้วกด ${F10T()}`);
-  const right=()=>$('#topArea .form')?.closest('#topArea')?.dataset.right||src.right||p.right;
-  if((form?right():src.right||p.right)!=='C')return info('ใช้กับสิทธิ์ข้าราชการ',`<b>${esc(p.name)}</b> ใช้สิทธิ์ ${rtTag(form?right():src.right||p.right)} ไม่ต้องบันทึกผ่านบัตร`);
+  const rt=(form&&$('#topArea').dataset.right)||src.right||p.right;
+  if(rt!=='C'){const other=!form&&!cid&&S.beds.filter(Boolean).length>1;
+    const a=await ask({title:'สิทธิ์อื่น ไม่ใช่ข้าราชการ',body:`<b>${esc(p.name)}</b><div class="mt2">ใช้สิทธิ์ ${rtTag(rt)} ${RTN[rt]||''}</div><p class="mt2" style="margin-bottom:0">ไม่ต้องบันทึกผ่านบัตร ไม่ติดต่อเครื่อง EDC และไม่มี Approve Code</p>`,
+      buttons:[...(other?[{label:'เลือกผู้ป่วยคนอื่น',value:'pick'}]:[]),{label:'ตกลง',cls:'pri',value:null,cancel:true}]});
+    if(a!=='pick'||(await pick())==null)return;return readCard()}
   await svcDialog(i,src,cid,form);svcPaint(i,!!form);
 }
 function svcPaint(i,form){
@@ -383,10 +385,11 @@ function svcPaint(i,form){
 function svcDialog(i,src,cid,form){
   const p=pt(i),date=src.date,key=p.hn+'|'+date;S.svc=S.svc||{};let fin,view='',err='',lock=false;
   const v=()=>S.svc[key]||{},put=o=>{S.svc[key]={...v(),...o};save()};if(cid)put({cid});
-  const amt=()=>{if(v().amt)return v().amt;const c=claimOf(form&&$('#topArea .form')?{...src,...readForm($('#topArea'))}:{...src,right:src.right||p.right});return {hd:c.hd,epo:c.esa,lab:c.lab,total:c.total}};
+  const amt=()=>{if(v().appr&&v().amt)return v().amt;const f=form&&$('#topArea .form')?{...src,...readForm($('#topArea'))}:{...src,right:src.right||p.right},c=claimOf(f);
+    return {hd:c.hd,epo:c.esa,lab:c.lab,total:c.total,claim:!!f.claim,drugs:(f.drugs||[]).filter(d=>num(d.q)>0).map(d=>({d:d.d,q:num(d.q)}))}};
   /* ขั้นตอนเมื่อเปิดด้วย F10 */
   const start=()=>{const s=v();return !s.in?'in':!s.out?'out':s.edc?'done':'edc'};
-  const bill=()=>{const a=amt();return `<div class="svb"><span>HD</span><b class="num">${money(a.hd)}</b><i>บ.</i><span>EPO</span><b class="num">${money(a.epo)}</b><i>บ.</i>${a.lab?`<span>LABS</span><b class="num">${money(a.lab)}</b><i>บ.</i>`:''}<span>รวม</span><b class="num tt">${money(a.total)}</b><i>บ.</i></div>`};
+  const bill=()=>{const a=amt();return `<div class="svb"><span>HD</span><b class="num">${money(a.hd)}</b><i>บ.${a.claim===false?' <small>เลือกไม่เบิก</small>':''}</i><span>EPO</span><b class="num">${money(a.epo)}</b><i>บ.</i>${(a.drugs||[]).map(d=>`<em>${esc(d.d)} × ${d.q}</em>`).join('')}${a.lab?`<span>LABS</span><b class="num">${money(a.lab)}</b><i>บ.</i>`:''}<span>รวม</span><b class="num tt">${money(a.total)}</b><i>บ.</i></div>`};
   const x=k=>`<button type="button" class="svx" data-x="${k}" aria-label="ลบเวลา${k==='in'?'เข้า':'ออก'}" title="ลบเวลา${k==='in'?'เข้า':'ออก'}">✕</button>`;
   return ask({title:'บันทึกการใช้บริการผ่านบัตรฯ',cls:'svcd',body:'<div id="svB"></div>',buttons:[{label:'ปิด/ไม่บันทึก',value:null,cancel:true}],
     onOpen:ov=>{const B=$('#svB',ov);
@@ -397,21 +400,21 @@ function svcDialog(i,src,cid,form){
             :view==='out'?`<button type="button" class="btn svgo" data-go="out">ออก/เสร็จ</button><span class="svp">${dt}<b class="num">${hms(s.in)}</b>${x('in')}</span><span class="svp">-<span class="svf"><b class="num" id="svN">00:00</b></span></span>`
             :`<span class="svl">รับบริการ</span><span class="svp">${dt}<b class="num">${hms(s.in)}</b></span><span class="svp">-<b class="num">${hms(s.out)}</b>${busy?'':x('out')}</span>`}</div>
           ${view.startsWith('in')?'':bill()}
-          ${['edc','done'].includes(view)?`<div class="sve">${edcPic}<div aria-live="polite">${s.appr?`<span>Approve Code</span><b class="num svc1">${esc(s.appr)}</b>`:busy?'<span>กำลังติดต่อเครื่อง EDC</span><b class="svc1 wt"></b><small>ดูที่เครื่อง EDC เลือก ใช้สิทธิจ่ายตรง สิทธิตนเองและครอบครัว แล้วสอดบัตรประชาชน</small>':err?`<span>เครื่อง EDC ไม่สำเร็จ</span><small class="badt">${esc(err)} กด ${F10T()} เพื่อติดต่ออีกครั้ง</small>`:'<span>Approve Code</span><small><b>ยังไม่ได้ต่อเครื่อง EDC</b> เลขจะขึ้นตรงนี้เมื่อเชื่อมต่อแล้ว</small>'}</div></div>`:''}
-          ${view==='in2'?`<p class="muted svn">บันทึกเวลาเข้าแล้ว ฟอกเสร็จแล้วกด ${F10T()} อีกครั้ง</p>`:view==='out2'?`<p class="muted svn">บันทึกเวลาออกแล้ว กด ${F10T()} อีกครั้งเพื่อติดต่อเครื่อง EDC</p>`:''}`;
-        const g=$('.svgo',B);if(g){g.focus();g.onclick=()=>{if(lock)return;lock=true;const t=new Date(),k=g.dataset.go;put({[k]:t.toISOString()});$('#svN',B).textContent=hms(t,1);g.classList.add('on');setTimeout(()=>{lock=false;view=k==='in'?'in2':'out2';draw()},900)}}
+          ${['edc','done','zero'].includes(view)?`<div class="sve">${edcPic}<div aria-live="polite">${s.appr?`<span>Approve Code</span><b class="num svc1">${esc(s.appr)}</b>`:busy?'<span>กำลังติดต่อเครื่อง EDC</span><b class="svc1 wt"></b><small>ดูที่เครื่อง EDC เลือก ใช้สิทธิจ่ายตรง สิทธิตนเองและครอบครัว แล้วสอดบัตรประชาชน</small>':view==='zero'?'<span>ไม่มียอดเบิก</span><small>จึงไม่ติดต่อเครื่อง EDC และไม่มี Approve Code ถ้าจะเบิก ให้เลือก <b>เบิก</b> ในฟอร์มก่อน แล้วกด '+F10T()+' อีกครั้ง</small>':err?`<span>เครื่อง EDC ไม่สำเร็จ</span><small class="badt">${esc(err)} กด ${F10T()} เพื่อติดต่ออีกครั้ง</small>`:'<span>Approve Code</span><small><b>ยังไม่ได้ต่อเครื่อง EDC</b> เลขจะขึ้นตรงนี้เมื่อเชื่อมต่อแล้ว</small>'}</div></div>`:''}
+          ${view==='in2'?`<p class="muted svn">บันทึกเวลาเข้าแล้ว ฟอกเสร็จแล้วกด ${F10T()} อีกครั้ง</p>`:''}`;
+        const g=$('.svgo',B);if(g){g.focus();g.onclick=()=>{if(lock)return;lock=true;const t=new Date(),k=g.dataset.go;put({[k]:t.toISOString()});if(k==='out'){lock=false;return edc()}$('#svN',B).textContent=hms(t,1);g.classList.add('on');setTimeout(()=>{lock=false;view='in2';draw()},900)}}
         else $('.ft .btn',ov).focus();
         $$('.svx',B).forEach(b=>b.onclick=async()=>{const k=b.dataset.x,s=v();
           if(!await confirmBox('ลบเวลา'+(k==='in'?'เข้า':'ออก'),`ลบเวลา <b class="num">${hms(s[k])}</b> ของ <b>${esc(p.name)}</b>?${s.appr?`<div class="bad mt2">Approve Code <b class="num">${esc(s.appr)}</b> จะหายจากระบบนี้ด้วย แต่ไม่ได้ยกเลิกรายการที่เครื่อง EDC</div>`:''}`,'ลบ',true))return draw();
           const n={...v()};delete n[k];if(k==='out'){['appr','edc','amt'].forEach(q=>delete n[q]);delete S.card[key];S.recs.forEach(r=>{if(r.pi===i&&r.date===date){delete r.appr;r.card=false}})}
           S.svc[key]=n;save();err='';view=k;draw()})};
-      const edc=async()=>{if(edcBusy.has(key))return;edcBusy.add(key);err='';view='edc';const a=amt();draw();const s=v();
+      const edc=async()=>{if(edcBusy.has(key))return;const a=amt();err='';if(!(a.total>0)){view='zero';return draw()}edcBusy.add(key);view='edc';draw();const s=v();
         const ok=(appr)=>{put({amt:a,edc:appr?'ok':'none',...(appr?{appr}:{})});S.card[key]={at:new Date().toISOString(),cid:s.cid||p.cid||'',from:DEV()};S.recs.forEach(r=>{if(r.pi===i&&r.date===date){r.card=true;if(appr)r.appr=appr}});save()};
         try{if(typeof window.HD_EDC==='function'){const r=await window.HD_EDC({hcode:S.hcode,hn:p.hn,cid:s.cid||p.cid||'',name:p.name,date,in:s.in,out:s.out,hd:a.hd,epo:a.epo,total:a.total});const n=String(r?.appr||'').trim();if(!n)throw Error('ไม่ได้รับ Approve Code');ok(n)}
           else{await new Promise(r=>setTimeout(r,1500));ok('')}}
         catch(e){err=e?.message||'ติดต่อเครื่องไม่ได้'}
         edcBusy.delete(key);if(!err)view='done';draw();if(!ov.isConnected)svcPaint(i,!!$('#topArea .form'))};
-      svcUI={next(){if(lock||$$('.ov').at(-1)!==ov)return;if(view==='in2'){view='out';draw()}else if(view==='out2'||(view==='edc'&&err)||(view==='done'&&!v().appr&&typeof window.HD_EDC==='function'))edc()}};
+      svcUI={next(){if(lock||$$('.ov').at(-1)!==ov)return;if(view==='in2'){view='out';draw()}else if((view==='edc'&&err)||(view==='done'&&!v().appr&&typeof window.HD_EDC==='function'))edc()}};
       view=start();if(view==='edc'){if(edcBusy.has(key))draw();else edc()}else if(view==='done'&&!v().appr&&typeof window.HD_EDC==='function')edc();else draw()}}).finally(()=>{svcUI=null})}
 addEventListener('keydown',e=>{if(e.key!=='F10'||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||!/^#(hd|reg)/.test(location.hash))return;e.preventDefault();if(!e.repeat)readCard()});
 /* ปุ่มย้อนกลับของเบราว์เซอร์ห้ามไว้ไม่ได้: ค่าที่กรอกค้างถูกเก็บไว้แล้ว แจ้งให้รู้ */
