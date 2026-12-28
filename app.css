@@ -964,3 +964,12 @@ table.g.ro tbody tr{cursor:default}
 .skim label:has(input:checked){border-color:var(--pri);background:#EEF5FD}.skim input{width:18px;height:18px;margin:3px 0 0;flex:none;accent-color:var(--pri)}
 .skim small{display:block;font-size:14px;color:var(--ink2);margin-top:2px}.skim .dis{opacity:.65;cursor:not-allowed}
 @media (max-width:767px){.stt td.ske{display:block}.ske>div{justify-content:flex-end}.ske .btn{min-height:40px;padding:0 18px}.skbtn{flex-wrap:wrap}.skbtn .btn{flex:1 1 calc(50% - 4px)}.skbk{grid-template-columns:1fr!important}}
+
+/*b450 จัดการรายการแยกจากสต็อกและนับ · ใบนับรอตรวจ */
+.itm td:nth-child(2){overflow-wrap:anywhere}.itm b.stn{text-decoration:none}
+.cntl .seg button:disabled{color:#5F6B78;background:#EEF0F3;cursor:default}
+.cpend{padding-bottom:4px}.cpb{justify-content:flex-end;flex-wrap:wrap}
+.cnth{margin-top:22px}.cnth h3{font-size:16px;margin:0 0 6px}
+.cpend .cntc{width:100%}.cpend .cntc th:first-child{width:100%}
+@media (max-width:767px){.cpend .cntc th,.cpend .cntc td{padding-left:5px;padding-right:5px;font-size:14px}.cpend .two2{flex-wrap:wrap}.wtabs5 button{font-size:13px!important;padding:0 2px!important;min-width:0}}
+@media (max-width:767px){.cnth th:nth-child(3),.cnth td:nth-child(3){display:none}.cnth td,.cnth th{padding-left:5px;padding-right:5px;font-size:14px}}
