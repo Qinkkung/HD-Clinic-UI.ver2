@@ -127,10 +127,14 @@ const GEN0={dzA:'ตัวกรอง A',dzB:'ตัวกรอง B',flA:'น
 const addCnt0=v=>{const k=v.stock;if(!k||!k.items||k.l47)return;k.l47=1;const log=k.log||[],used=i=>i.lots.length||(i.imgs||[]).length||log.some(l=>l.lines.some(x=>x.id===i.id))||[...(v.recs||[]),...(v.beds||[])].some(r=>r&&r.dzItem===i.id);
   k.items=k.items.filter(i=>GEN0[i.id]!==i.nm||used(i));
   CNT0.forEach(([nm,unit],j)=>{if(!k.items.some(i=>!i.off&&i.nm===nm))k.items.push({id:'c'+pad(j+1),nm,unit,min:0,lots:[],kind:/Dialyzer/.test(nm)?'dz':'',use:/Bloodline/.test(nm)&&!k.items.some(i=>i.id==='bl')?1:0})})};
+/* รูปตั้งต้นของรายการสต็อก: ไฟล์ stock/<เลข>.jpg (ใหญ่) และ stock/<เลข>t.jpg (เล็ก) เลขแรก = อันดับในใบนับ ทุกเครื่องเห็นเหมือนกัน
+   ใส่ให้ครั้งเดียวต่อรูป เฉพาะรายการที่ยังไม่มีรูป ลบหรือเปลี่ยนรูปแล้วไม่ใส่กลับ เพิ่มรูป: วางไฟล์แล้วเติมที่นี่ เช่น 12:['12','12-2'] */
+const PIC0={20:['20']};
+const addPic0=v=>{const k=v.stock;if(!k||!k.items)return;k.pic0=k.pic0||{};Object.entries(PIC0).forEach(([n,L])=>{if(k.pic0[n])return;const i=k.items.find(x=>!x.off&&x.nm===CNT0[n-1][0]);if(!i)return;k.pic0[n]=1;if(!i.imgs.length)i.imgs=L.map(x=>'stk:'+x)})};
 /* ใช้ต่อการฟอก 1 ครั้ง: ชุดสายส่งเลือด เข็มฟอก ตัดทุกครั้ง, ตัวกรองตัดเมื่อ new dialyzer = Y ตามที่เลือก, น้ำยาให้แต่ละหน่วยตั้งเอง */
 const USE0={bl:1,nd:1};
 const fixStock=v=>{addCnt0(v);(v.stock?.items||[]).forEach(i=>{if(i.use===undefined)i.use=USE0[i.id]??0;if(i.kind===undefined)i.kind=i.id==='esa'?'esa':/^dz/.test(i.id)?'dz':'';
-  if(!i.grp)i.grp=i.kind==='esa'?'hosp':'sup';if(!i.imgs)i.imgs=[]})};
+  if(!i.grp)i.grp=i.kind==='esa'?'hosp':'sup';if(!i.imgs)i.imgs=[]});addPic0(v)};
 function load(){let old=null;try{old=JSON.parse(localStorage.getItem(KEY))}catch(e){}
   if(old&&old.v===2){fixStock(old);old.water=old.water||{};old.card=old.card||{};old.staff=old.staff||STAFF0.slice();if(old.base===undefined)old.base=true;return old}
   /* ข้อมูลรุ่นก่อน (v1) มีรายการฟอกตั้งต้น: เริ่มใหม่ว่าง เก็บไว้แค่ HCode และรายชื่อบุคลากร */
@@ -263,10 +267,11 @@ const IMG_MAX=6,imgMem={};
 let imgDb=null;
 const imgOpen=()=>imgDb||(imgDb=new Promise((ok,no)=>{const r=indexedDB.open('hd2img',1);r.onupgradeneeded=()=>r.result.createObjectStore('img');r.onsuccess=()=>ok(r.result);r.onerror=()=>{imgDb=null;no(r.error)}}));
 const imgTx=async(mode,fn)=>{const db=await imgOpen();return new Promise((ok,no)=>{const t=db.transaction('img',mode),q=fn(t.objectStore('img'));t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>no(t.error)})};
-const imgGet=async id=>imgMem[id]||(imgMem[id]=await imgTx('readonly',o=>o.get(id)).catch(()=>null)||undefined);
+const imgStk=id=>/^stk:/.test(id);
+const imgGet=async id=>imgStk(id)?{f:`stock/${id.slice(4)}.jpg`,t:`stock/${id.slice(4)}t.jpg`}:imgMem[id]||(imgMem[id]=await imgTx('readonly',o=>o.get(id)).catch(()=>null)||undefined);
 const imgPut=async(id,v)=>{await imgTx('readwrite',o=>o.put(v,id));imgMem[id]=v};
 const imgDel=async id=>{delete imgMem[id];await imgTx('readwrite',o=>o.delete(id)).catch(()=>{})};
-const imgRefs=d=>[...(d.stock?.items||[]).flatMap(i=>i.imgs||[]),...Object.values(d.pts||{}).map(p=>p.img).filter(Boolean)];
+const imgRefs=d=>[...(d.stock?.items||[]).flatMap(i=>i.imgs||[]),...Object.values(d.pts||{}).map(p=>p.img).filter(Boolean)].filter(id=>!imgStk(id));
 /* ลบรูปที่ไม่มีหน่วยไหนในเครื่องนี้ใช้แล้ว (หลังกู้คืนข้อมูลทับของเดิม) */
 async function imgClean(){const all=Object.keys(localStorage).filter(k=>/^hd2(:|$)/.test(k)).map(k=>localStorage.getItem(k)).join();
   const ks=await imgTx('readonly',o=>o.getAllKeys()).catch(()=>[]);for(const k of ks)if(!all.includes(k))await imgDel(k)}
