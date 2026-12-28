@@ -137,6 +137,8 @@ const fixStock=v=>{addCnt0(v);(v.stock?.items||[]).forEach(i=>{if(i.use===undefi
   if(!i.grp)i.grp=i.kind==='esa'?'hosp':'sup';if(!i.imgs)i.imgs=[]});
   /* ใบนับค้างรุ่นก่อนที่มีรายการใหม่จากไฟล์: ย้ายเข้ารายการหลักให้ ตัวเลขที่กรอกไว้ไม่หาย */
   const c=v.stock?.cnt;if(c){(c.n||[]).forEach(i=>{delete i.isNew;if(!v.stock.items.some(x=>x.id===i.id))v.stock.items.push(i)});delete c.n;c.b=c.b||{}}
+  /* ใบนับรอตรวจรุ่นก่อน (มีผู้ตรวจ): กลับมาเป็นใบที่กำลังนับ ตัวเลขอยู่ครบ กดบันทึกผลนับได้เลย */
+  const pd=v.stock?.pend;if(pd){if(!v.stock.cnt)v.stock.cnt={v:Object.fromEntries(pd.lines.map(x=>[x.id,String(x.c)])),b:Object.fromEntries(pd.lines.map(x=>[x.id,x.s])),d:pd.day||TODAY};delete v.stock.pend}
   addPic0(v)};
 function load(){let old=null;try{old=JSON.parse(localStorage.getItem(KEY))}catch(e){}
   if(old&&old.v===2){fixStock(old);old.water=old.water||{};old.card=old.card||{};old.staff=old.staff||STAFF0.slice();if(old.base===undefined)old.base=true;return old}
@@ -1586,7 +1588,7 @@ const cutT=i=>i.kind==='esa'?'ตัดตามที่บวกยาใน�
 const stkLines=(l,max=1e9)=>{const cn=isCnt(l),L=cn?l.lines.filter(x=>x.after!==x.before):l.lines;if(cn&&!L.length)return `นับ ${l.lines.length} รายการ ยอดตรงทั้งหมด`;return L.slice(0,max).map(x=>{const it=S.stock.items.find(i=>i.id===x.id);return esc(it?.nm||x.id)+' '+(x.after!=null?x.before+' → '+x.after:(x.q>0?'+':'')+x.q)}).join(', ')+(L.length>max?` และอีก ${L.length-max} รายการ`:'')};
 function stockList(){
   const its=S.stock.items;
-  const lastCount=S.stock.log.find(isCnt),pd=S.stock.pend;
+  const lastCount=S.stock.log.find(isCnt);
   const row=i=>{const k=stkInfo(i);
       const more=[k.expired&&`หมดอายุ ${k.expired}`,k.unk&&k.nx&&`ไม่ได้ใส่วันหมดอายุ ${k.unk}`].filter(Boolean).join(' · ');
       return `<tr data-it="${i.id}" data-al="${[['no','lo'].includes(k.st[0])&&'low',k.near&&'near',k.expired&&'exp'].filter(Boolean).join(' ')}"><td><div class="itn"><button type="button" class="thb" data-gal="${i.id}" aria-label="${i.imgs.length?`ดูรูป ${esc(i.nm)} ${i.imgs.length} รูป`:`ดูล็อต ${esc(i.nm)}`}">${i.imgs[0]?`<img data-img="${i.imgs[0]}" alt="">${i.imgs.length>1?`<i class="num">${i.imgs.length}</i>`:''}`:noPic}</button><div><button type="button" class="stn">${esc(i.nm)}</button><small>${[i.code&&esc(i.code),cutT(i)].filter(Boolean).join(' · ')}</small></div></div></td>
@@ -1595,7 +1597,6 @@ function stockList(){
         <td data-l="หมดอายุเร็วสุด"><div>${k.nx?`<span class="num">${th(k.nx.exp)}</span><small>${esc(k.nx.lot)}</small>`:'–'}</div></td><td data-l="สถานะอายุสินค้า">${stkTag(k.ex)}</td></tr>`};
   $('#kSheet').innerHTML=`<div class="stk">
     <div class="skbar"><label class="f search">ค้นหารายการ<input class="in" id="sQ" placeholder="พิมพ์ชื่อรายการ"></label><div class="seg skf" id="sF"></div></div>
-    ${pd?`<div class="warn cntl"><span>มีใบนับรอตรวจ นับโดย ${esc(pd.by)} ${cntAt(pd)} ยอดในระบบยังไม่เปลี่ยน</span><button type="button" class="btn" id="sPd">ไปตรวจใบนับ</button></div>`:''}
     ${lastCount?`<p class="muted" style="margin:0">นับล่าสุด ${cntAt(lastCount.cnt||lastCount)} โดย ${esc((lastCount.cnt||lastCount).by)} · ${lastCount.lines.length} รายการ</p>`:''}
     ${Object.entries(GRP).map(([g,n])=>{const L=its.filter(i=>i.grp===g&&!i.off);
       return `<section class="skg"><h3 class="grh">${n} <span class="muted">${L.length} รายการ</span></h3>${L.length?`<table class="stt fx"><colgroup><col style="width:30%"><col style="width:13%"><col style="width:10%"><col style="width:17%"><col style="width:14%"><col style="width:16%"></colgroup><thead><tr><th>รายการ</th><th>พร้อมใช้</th><th>จุดสั่งซื้อ</th><th>สถานะสต็อก</th><th>หมดอายุเร็วสุด</th><th>สถานะอายุสินค้า</th></tr></thead><tbody>${L.map(row).join('')}</tbody></table>`
@@ -1606,7 +1607,7 @@ function stockList(){
   const filt=()=>{const q=nmKey($('#sQ').value);let all=0;$$('.skg').forEach(g=>{let n=0;$$('[data-it]',g).forEach(x=>{const i=its.find(j=>j.id===x.dataset.it),ok=has(x,stkF)&&(!q||nmKey(i.nm).includes(q)||nmKey(i.code).includes(q));x.classList.toggle('hide',!ok);if(ok)n++});g.classList.toggle('hide',!!(q||stkF)&&!n);all+=n});
     $('#sE').classList.toggle('hide',all>0||!(q||stkF));$('#sE').textContent=q?'ไม่พบรายการนี้':'ไม่มีรายการในกลุ่มนี้';
     $('#sF').innerHTML=F.map(([f,t])=>{const n=RW.filter(x=>has(x,f)).length;return `<button type="button" data-f="${f}" class="${stkF===f?'on':''} ${f&&n?'al '+f:''}">${t}${f?` <b class="num">${n}</b>`:''}</button>`}).join('');$$('#sF [data-f]').forEach(b=>b.onclick=()=>{stkF=b.dataset.f;filt()})};
-  $('#sQ').oninput=filt;filt();if(pd)$('#sPd').onclick=()=>stkGo('count');
+  $('#sQ').oninput=filt;filt();
   $$('.stt [data-it]').forEach(el=>el.onclick=e=>{const g=e.target.closest('[data-gal]');if(g&&S.stock.items.find(i=>i.id===g.dataset.gal)?.imgs.length)return itemPics(g.dataset.gal);itemCard(el.dataset.it)});
   imgFill($('#kSheet'));
 }
@@ -1631,7 +1632,7 @@ function stockMove(){const K=[['','ทั้งหมด'],['in','รับเ�
    แก้ยอดคงเหลือที่นี่ไม่ได้ ยอดเปลี่ยนผ่านประวัติเท่านั้น (รับเข้า เบิกออก ตัดจากการฟอก ปรับยอดจากผลนับ)
    ปิดใช้งาน = off (ประวัติเดิมยังอ่านชื่อได้ เปิดกลับได้) · ลบถาวรได้เฉพาะรายการที่ไม่เคยใช้เลย */
 let itF='on';
-const itUsed=i=>i.id==='esa'||i.lots.length>0||S.stock.log.some(l=>l.lines.some(x=>x.id===i.id))||!!S.stock.pend?.lines.some(x=>x.id===i.id)||[...S.recs,...S.beds].some(r=>r&&(r.dzItem===i.id||(r.drugs||[]).some(d=>drugIt(d)===i.id)));
+const itUsed=i=>i.id==='esa'||i.lots.length>0||S.stock.log.some(l=>l.lines.some(x=>x.id===i.id))||!!S.stock.cnt?.v[i.id]||[...S.recs,...S.beds].some(r=>r&&(r.dzItem===i.id||(r.drugs||[]).some(d=>drugIt(d)===i.id)));
 function stockItems(){
   const on=S.stock.items.filter(i=>!i.off),off=S.stock.items.filter(i=>i.off);if(!off.length)itF='on';const L0=itF==='on'?on:off;
   const row=i=>`<tr data-it="${i.id}"><td><div class="itn"><button type="button" class="thb" data-gal aria-label="${i.imgs.length?'ดูรูป':'เพิ่มรูป'} ${esc(i.nm)}">${i.imgs[0]?`<img data-img="${i.imgs[0]}" alt="">${i.imgs.length>1?`<i class="num">${i.imgs.length}</i>`:''}`:noPic}</button><div><b class="stn" style="font-size:inherit">${esc(i.nm)}</b><small>${cutT(i)}</small></div></div></td>
@@ -1653,7 +1654,7 @@ function stockItems(){
   imgFill(root)}
 async function offItem(it){const q=qOf(it);
   if(q>0)return info('ปิดใช้งานไม่ได้',`<b>${esc(it.nm)}</b> ยังมีของเหลือ ${q} ${esc(it.unit)}<br>เบิกออกให้หมดก่อน`);
-  if(S.stock.pend?.lines.some(x=>x.id===it.id)||S.stock.cnt?.v[it.id])return info('ปิดใช้งานไม่ได้',`<b>${esc(it.nm)}</b> อยู่ในใบนับที่ยังไม่เสร็จ<br>ทำใบนับให้เสร็จก่อน`);
+  if(S.stock.cnt?.v[it.id])return info('ปิดใช้งานไม่ได้',`<b>${esc(it.nm)}</b> อยู่ในใบนับที่ยังไม่เสร็จ<br>ทำใบนับให้เสร็จก่อน`);
   if(!await confirmBox('ปิดใช้งานรายการ',`ปิดใช้งาน <b>${esc(it.nm)}</b> ?<br>จะไม่ขึ้นในหน้าสต็อกและหน้านับ ประวัติเดิมยังอยู่ และเปิดกลับมาใช้ได้`,'ปิดใช้งาน'))return;it.off=true;save();renderStock()}
 function onItem(it){if(S.stock.items.some(i=>i!==it&&!i.off&&i.grp===it.grp&&nmKey(i.nm)===nmKey(it.nm)))return info('เปิดใช้งานไม่ได้',`มีรายการชื่อ <b>${esc(it.nm)}</b> ที่ใช้งานอยู่แล้วใน${GRP[it.grp]}`);
   delete it.off;save();renderStock()}
@@ -1696,7 +1697,7 @@ async function stkBackup(){const L=S.stock.items.filter(i=>!i.off),np=L.reduce((
     buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'นำเข้า',cls:'pri',value:o=>$('[name=kM]:checked',o).value}]});
   if(!m)return;
   if(m==='add'&&!add.length&&!fill.length)return info('ไม่มีอะไรให้เพิ่ม','รายการและรูปในไฟล์มีอยู่ครบแล้ว');
-  if(m==='all'&&!await confirmBox('แทนที่สต็อกทั้งหมด','รายการ รูป ยอดคงเหลือ และประวัติสต็อกตอนนี้จะหายไป'+(S.stock.pend||S.stock.cnt?' รวมใบนับที่ยังไม่เสร็จ':'')+' และย้อนกลับไม่ได้','แทนที่ทั้งหมด',true))return;
+  if(m==='all'&&!await confirmBox('แทนที่สต็อกทั้งหมด','รายการ รูป ยอดคงเหลือ และประวัติสต็อกตอนนี้จะหายไป'+(S.stock.cnt?' รวมใบนับที่ยังไม่เสร็จ':'')+' และย้อนกลับไม่ได้','แทนที่ทั้งหมด',true))return;
   const put=[],before=JSON.stringify(S.stock);let nw=0;const nid=()=>Date.now().toString(36)+(nw++).toString(36)+Math.random().toString(36).slice(2,7);
   try{const pics=async i=>{const r=[];for(const id of i.imgs){if(imgStk(id)){r.push(id);continue}const k='im'+nid();await imgPut(k,{f:d.imgs[id].f,t:d.imgs[id].t});put.push(k);r.push(k)}return r};
     if(m==='add'){const P=[];for(const i of add)P.push({...i,id:'it'+nid(),lots:[],imgs:await pics(i)});const F=[];for(const i of fill)F.push([same(i),await pics(i)]);
@@ -1800,9 +1801,8 @@ function stockGraph(){
 const fmtAt=s=>{const d=new Date(s);return thS(iso(d))+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
 /* ----- นับสต็อก: ฟอร์มเต็มหน้าแบบบันทึกประจำวันของระบบน้ำ เปิดตรงด้วย #stock/count -----
    ลำดับรายการตามใบนับของหน่วย · ในระบบ = ยอดก่อนนับ (ช่อง เหลือจริง ในใบ) · ช่องว่าง = ยังไม่ได้นับ ยอดเดิมไม่เปลี่ยน
-   ขั้นตอน: กำลังนับ S.stock.cnt={v:{รหัส:ค่า},b:{รหัส:ยอดในระบบตอนที่กรอก},d:วันที่นับ} → ส่งผลนับ S.stock.pend={at,by,from,lines:[{id,s,c}]} (ยอดยังไม่เปลี่ยน)
-   → ยืนยันปรับยอด: ปรับด้วยส่วนต่าง c-s ไม่ทับยอด (ของที่รับหรือใช้ระหว่างรอตรวจจึงไม่หาย) แล้วลงประวัติ 'ปรับยอดจากผลนับ'
-   มีใบนับรอตรวจอยู่ เริ่มนับใบใหม่ไม่ได้ กันนับซ้ำ */
+   ขั้นตอน: กำลังนับ S.stock.cnt={v:{รหัส:ค่า},b:{รหัส:ยอดในระบบตอนที่กรอก},d:วันที่นับ} → บันทึกผลนับ: ดูยอดต่างในกล่อง แล้วปรับยอดทันที ไม่มีผู้ตรวจ
+   ปรับด้วยส่วนต่าง c-s ไม่ทับยอด (ของที่รับหรือใช้หลังกรอกจึงไม่หาย) แล้วลงประวัติ 'ปรับยอดจากผลนับ' */
 const nmKey=s=>String(s||'').toLowerCase().replace(/[\s"'“”‘’″]+/g,'');
 const cntInt=v=>{const s=String(v??'').replace(/[๐-๙]/g,c=>'๐๑๒๓๔๕๖๗๘๙'.indexOf(c)).replace(/,/g,'').trim();return /^\d+(\.0+)?$/.test(s)?Math.round(+s):null};
 const cntDiff=(a,b)=>{const d=a-b;return d?`<b class="${d<0?'cdn':'cup'}">${d>0?'+':'−'}${Math.abs(d)}</b>`:'<span class="ceq">ตรง</span>'};
@@ -1813,7 +1813,6 @@ const cntAt=o=>o.day&&o.day!==iso(new Date(o.at))?th(o.day):fmtAt(o.at);
 /* ยอดในระบบ ณ สิ้นวันที่ d (คิดย้อนจากยอดปัจจุบัน) */
 const qOn=(i,d)=>{if(d>=TODAY)return qOf(i);const mv=stockMv(i);return Math.max(0,Object.keys(mv).reduce((a,k)=>k>d?a-mv[k].net:a,qOf(i)))};
 function stockCount(){
-  if(S.stock.pend)return stockPend();
   const GO=['sup','hosp','free'],D0=S.stock.cnt||{v:{},b:{}},V=D0.v,B=D0.b,day=[D0.d||cntDay||TODAY,TODAY].sort()[0],past=day<TODAY,cL=S.stock.log.filter(isCnt).map(logDay).sort().at(-1)||'',its=GO.flatMap(g=>stkOn().filter(i=>i.grp===g)),byId=id=>its.find(i=>i.id===id);
   const hist=S.stock.log.filter(isCnt),sysQ=i=>V[i.id]?B[i.id]??(B[i.id]=qOn(i,day)):qOn(i,day);
   const row=(i,k)=>`<div class="wrow" data-row="${i.id}">${i.imgs[0]?`<button type="button" class="thb rs" data-gal="${i.id}" aria-label="ดูรูป ${esc(i.nm)}"><img data-img="${i.imgs[0]}" alt=""></button>`:''}<div class="wl"><span><span class="num cno">${k}.</span> <span class="cnm">${esc(i.nm)}</span></span><small>ในระบบ <b class="num" data-sq>${sysQ(i)}</b> ${esc(i.unit)} <span data-df></span></small></div>
@@ -1827,7 +1826,7 @@ function stockCount(){
     ${GO.map(g=>{const L=its.filter(i=>i.grp===g);if(!L.length)return '';const h=L.length>12?Math.ceil(L.length/2):L.length,H=[L.slice(0,h),L.slice(h)].filter(x=>x.length);
       return `<div data-g="${g}"><h3 class="wsec">${GRP[g]}</h3><div class="wcols">${H.map(x=>`<div class="wgrp">${x.map(i=>row(i,++n0)).join('')}</div>`).join('')}</div></div>`}).join('')}
     <div class="empty hide" id="cE"></div>
-    <div class="wbar"><span id="cN"></span><button class="btn pri" id="cSend" type="button">ส่งผลนับ</button></div></div>${cntHist(hist)}`;
+    <div class="wbar"><span id="cN"></span><button class="btn pri" id="cSend" type="button">บันทึกผลนับ</button></div></div>${cntHist(hist)}`;
   cntMsg='';const root=$('#kSheet'),inp=$$('[data-c]',root);imgFill(root);
   const st=x=>{const t=x.value.trim(),c=cntInt(x.value),q=sysQ(byId(x.dataset.c));return {t,c,bad:!!t&&c==null,ok:c!=null&&!!t,d:c!=null&&!!t&&c!==q,q}};
   const filt=()=>{const q=nmKey($('#cQ').value);let n=0;inp.forEach(x=>{const r=x.closest('.wrow'),s=st(x),show=(!q||nmKey($('.cnm',r).textContent).includes(q))&&(cntF==='all'||(cntF==='todo'?!s.ok:s.d));r.classList.toggle('hide',!show);if(show)n++});
@@ -1847,36 +1846,21 @@ function stockCount(){
     if(!cnt.length&&!bad){await info('ยังส่งไม่ได้','กรอกนับจริงอย่างน้อย 1 รายการ');return}
     if(bad){cntF='all';$('#cQ').value='';filt();await info('ยังส่งไม่ได้',`<b>${esc(byId(bad.dataset.c).nm)}</b> ต้องใส่เป็นตัวเลขจำนวนเต็ม`);bad.focus();return}
     if(!by||by==='__new'){await info('ยังส่งไม่ได้','เลือกผู้นับก่อน');$('#cBy').focus();return}
-    const lines=cnt.map(i=>({id:i.id,s:sysQ(i),c:cntInt(V[i.id])})),d=lines.filter(l=>l.c!==l.s).length,left=its.length-lines.length;
-    if(!await ask({title:'ส่งผลนับ',body:`วันที่นับ <b>${th(day)}</b> · นับโดย <b>${esc(by)}</b> · นับแล้ว <b>${lines.length}</b> รายการ · ยอดต่าง <b>${d}</b> รายการ${left?`<br>ยังไม่ได้นับ ${left} รายการ ยอดเดิมไม่เปลี่ยน`:''}<br><span class="muted">ส่งแล้วยอดในระบบยังไม่เปลี่ยน จนกว่าจะตรวจและยืนยันปรับยอด</span>`,buttons:[{label:'กลับไปแก้',value:false,cancel:true},{label:'ส่งผลนับ',cls:'pri',value:true}]}))return;
-    S.stock.pend={at:new Date().toISOString(),day,by,from:DEV(),lines};delete S.stock.cnt;cntDay='';localStorage.setItem('hd2By:'+S.hcode,by);cntF='all';save();stockCount();toTop()};
-  draw();filt()}
-/* เหตุผลที่ยอดต่าง เลือกทุกรายการก่อนยืนยัน (รายการที่ยังไม่เคยมีประวัติ ใส่ ตั้งยอดครั้งแรก ให้) */
-const ADJ0='ตั้งยอดครั้งแรก',ADJ=['แตกหรือชำรุด','หมดอายุ ทิ้งแล้ว','ใช้แล้วไม่ได้บันทึก','รับเข้าแล้วไม่ได้บันทึก','นับครั้งก่อนผิด','หาสาเหตุไม่พบ',ADJ0];
-/* ใบนับรอตรวจ: ดูส่วนต่างก่อน แล้วยืนยันปรับยอด หรือส่งกลับไปนับต่อ */
-function stockPend(){const p=S.stock.pend,L=p.lines.map(x=>({...x,i:S.stock.items.find(j=>j.id===x.id)})).filter(x=>x.i),D=L.filter(x=>x.c!==x.s),mv=L.some(x=>qOf(x.i)!==x.s),aft=x=>Math.max(0,qOf(x.i)+x.c-x.s),hist=S.stock.log.filter(isCnt);
-  $('#kSheet').innerHTML=`<div class="stk cpend">
-    <div class="warn"><b>ใบนับรอตรวจ</b> ยอดในระบบยังไม่เปลี่ยน<br>นับโดย ${esc(p.by)} วันที่ ${cntAt(p)} จาก${p.from} · นับ ${L.length} รายการ · ยอดต่าง ${D.length} รายการ</div>
-    ${D.length?`<table class="g ro cntc"><thead><tr><th>รายการที่ยอดต่าง</th><th class="n">ในระบบ<br>${p.day&&p.day<iso(new Date(p.at))?'สิ้นวันนั้น':'ตอนนับ'}</th><th class="n">นับจริง</th><th class="c">ต่าง</th><th class="n">หลังปรับ</th></tr></thead><tbody>${D.map(x=>`<tr class="r1"><td class="cnm">${esc(x.i.nm)} <span class="muted">${esc(x.i.unit)}</span></td><td class="n num">${x.s}</td><td class="n num">${x.c}</td><td class="c num">${cntDiff(x.c,x.s)}</td><td class="n num"><b>${aft(x)}</b></td></tr><tr class="r2"><td colspan="5"><label>เหตุผล * <select class="in" data-r="${x.id}"><option value="">— เลือกเหตุผล —</option>${ADJ.map(t=>`<option ${(p.r?.[x.id]||(S.stock.log.some(l=>l.lines.some(y=>y.id===x.id))?'':ADJ0))===t?'selected':''}>${t}</option>`).join('')}</select></label></td></tr>`).join('')}</tbody></table>${D.length>1?`<label class="f pal">ใส่เหตุผลเดียวกันให้ทุกรายการ<select class="in" id="pR"><option value="">— เลือกเหตุผล —</option>${ADJ.map(t=>`<option>${t}</option>`).join('')}</select></label>`:''}`:'<div class="ok">✓ ยอดตรงกับระบบทุกรายการ</div>'}
-    ${mv?'<p class="muted" style="margin:0">มีการรับ เบิก หรือตัดจากการฟอกหลังจากนับ ระบบจึงปรับเฉพาะส่วนต่าง ช่อง หลังปรับ อาจไม่เท่ากับ นับจริง</p>':''}
-    <div class="row two2"><label class="f">ผู้ตรวจ *${staffSel('pBy')}</label><label class="f">หมายเหตุ (ถ้ามี)<input class="in" id="pN" maxlength="200" placeholder="รายละเอียดเพิ่มเติม"></label></div>
-    <div class="skbtn cpb"><button type="button" class="btn" id="pAll">ดูใบนับทั้งใบ</button><button type="button" class="btn" id="pBack">ส่งกลับไปนับต่อ</button><button type="button" class="btn pri" id="pOk">${D.length?'ยืนยันปรับยอด':'ยืนยันผลนับ'}</button></div></div>${cntHist(hist)}`;
-  $('#pBy').value='';cntHistOn(hist);const RS=$$('[data-r]'),keepR=()=>{p.r=Object.fromEntries(RS.map(x=>[x.dataset.r,x.value]));RS.forEach(x=>{if(x.value)x.style.borderColor=''});save()};RS.forEach(x=>x.onchange=keepR);if($('#pR'))$('#pR').onchange=e=>{if(e.target.value){RS.forEach(x=>x.value=e.target.value);keepR()}};$('#pAll').onclick=()=>countSheet(p);
-  $('#pBack').onclick=async()=>{if(!await confirmBox('ส่งกลับไปนับต่อ','ตัวเลขที่นับไว้ยังอยู่ครบ แก้แล้วส่งใหม่ได้','ส่งกลับ'))return;
-    S.stock.cnt={v:Object.fromEntries(p.lines.map(x=>[x.id,String(x.c)])),b:Object.fromEntries(p.lines.map(x=>[x.id,x.s])),d:p.day||TODAY};delete S.stock.pend;save();stockCount();toTop()};
-  $('#pOk').onclick=async()=>{const by=$('#pBy').value.trim(),note=$('#pN').value.trim(),nr=RS.filter(x=>!x.value);if(nr.length){nr.forEach(x=>x.style.borderColor='var(--danger)');await info('ยังยืนยันไม่ได้',`เลือกเหตุผลที่ยอดต่างอีก ${nr.length} รายการ`);nr[0].focus();return}
-    if(!by||by==='__new'){await info('ยังยืนยันไม่ได้','เลือกผู้ตรวจก่อน');$('#pBy').focus();return}
-    if(!await confirmBox(D.length?'ยืนยันปรับยอด':'ยืนยันผลนับ',D.length?`ปรับยอดในระบบ <b>${D.length}</b> รายการ ตามช่อง หลังปรับ<br>ผู้ตรวจ ${esc(by)}`:`ยอดตรงทุกรายการ ผู้ตรวจ ${esc(by)}`))return;
-    if(S.stock.pend!==p)return;
-    const RV=Object.fromEntries(RS.map(x=>[x.dataset.r,x.value]));
-    const lines=L.map(({i,s,c})=>{const before=qOf(i),after=Math.max(0,before+c-s),df=after-before;
+    const L=cnt.map(i=>({i,s:sysQ(i),c:cntInt(V[i.id])})),D=L.filter(x=>x.c!==x.s),left=its.length-L.length,aft=x=>Math.max(0,qOf(x.i)+x.c-x.s),mv=D.some(x=>aft(x)!==x.c);
+    const note=await ask({title:'บันทึกผลนับ',cls:'mid',body:`<p style="margin:0 0 10px">วันที่นับ <b>${th(day)}</b> · นับโดย <b>${esc(by)}</b> · นับแล้ว <b>${L.length}</b> รายการ${left?`<br><span class="muted">ยังไม่ได้นับ ${left} รายการ ยอดเดิมไม่เปลี่ยน</span>`:''}</p>
+      ${D.length?`<table class="g ro cntc"><thead><tr><th>ยอดต่าง ${D.length} รายการ</th><th class="n">ในระบบ</th><th class="n">นับจริง</th><th class="c">ต่าง</th>${mv?'<th class="n">หลังปรับ</th>':''}</tr></thead><tbody>${D.map(x=>`<tr><td class="cnm">${esc(x.i.nm)} <span class="muted">${esc(x.i.unit)}</span></td><td class="n num">${x.s}</td><td class="n num">${x.c}</td><td class="c num">${cntDiff(x.c,x.s)}</td>${mv?`<td class="n num"><b>${aft(x)}</b></td>`:''}</tr>`).join('')}</tbody></table>
+      ${mv?'<p class="muted" style="margin:8px 0 0">มีการรับ เบิก หรือตัดจากการฟอกหลังจากนับ ระบบจึงปรับเฉพาะส่วนต่าง</p>':''}<label class="f mt">หมายเหตุ (ถ้ามี)<input class="in" id="cNt" maxlength="200" placeholder="เช่น แตก 1 กล่อง"></label>`:'<div class="ok">✓ ยอดตรงกับระบบทุกรายการ</div>'}`,
+      buttons:[{label:'กลับไปแก้',value:null,cancel:true},{label:D.length?'บันทึกและปรับยอด':'บันทึก',cls:'pri',value:o=>$('#cNt',o)?.value.trim()||''}]});
+    if(note==null)return;
+    const lines=L.map(x=>{const {i,s,c}=x,before=qOf(i),after=aft(x),df=after-before;
       if(df>0){if(!i.lots.length)i.lots.push({lot:'',exp:'',q:0});i.lots.sort((a,b)=>b.exp.localeCompare(a.exp))[0].q+=df}
       else{let l0=-df;i.lots.sort((a,b)=>a.exp.localeCompare(b.exp)).forEach(l=>{const t=Math.min(l.q,l0);l.q-=t;l0-=t})}
-      return {id:i.id,before,after,s,c,...(c!==s?{r:RV[i.id]}:{})}});
-    delete S.stock.pend;S.stock.log.unshift({at:new Date().toISOString(),type:'ปรับยอดจากผลนับ',...(p.day?{day:p.day}:{}),lines,by,from:DEV(),cnt:{at:p.at,by:p.by,from:p.from,...(p.day?{day:p.day}:{})},...(note?{note}:{})});save();
-    cntMsg=`<div class="ok">✓ ${D.length?`ปรับยอดแล้ว ${D.length} รายการ`:'ยืนยันผลนับแล้ว ยอดตรงทุกรายการ'}</div>`;stockCount();toTop()}}
+      return {id:i.id,before,after,s,c}});
+    S.stock.log.unshift({at:new Date().toISOString(),type:'ปรับยอดจากผลนับ',day,lines,by,from:DEV(),...(note?{note}:{})});delete S.stock.cnt;cntDay='';localStorage.setItem('hd2By:'+S.hcode,by);cntF='all';save();
+    cntMsg=`<div class="ok">✓ ${D.length?`บันทึกแล้ว ปรับยอด ${D.length} รายการ`:'บันทึกแล้ว ยอดตรงทุกรายการ'}</div>`;stockCount();toTop()};
+  draw();filt()}
 /* ประวัติใบนับ */
-const cntHist=H=>H.length?`<div class="cnth"><h3>ใบนับที่ผ่านมา</h3><div class="tw"><table class="g"><thead><tr><th>วันที่นับ</th><th>ผู้นับ</th><th>ผู้ตรวจ</th><th class="n">นับ</th><th class="n">ยอดต่าง</th><th></th></tr></thead><tbody>${H.slice(0,12).map((l,k)=>`<tr style="cursor:default"><td class="num">${cntAt(l.cnt||l)}</td><td>${esc((l.cnt||l).by)}</td><td>${l.cnt?esc(l.by):'–'}</td><td class="n num">${l.lines.length}</td><td class="n num">${l.lines.filter(cntD).length}</td><td class="c"><button type="button" class="btn sm" data-cs="${k}">ดูใบนับ</button></td></tr>`).join('')}</tbody></table></div></div>`:'';
+const cntHist=H=>H.length?`<div class="cnth"><h3>ใบนับที่ผ่านมา</h3><div class="tw"><table class="g"><thead><tr><th>วันที่นับ</th><th>ผู้นับ</th><th class="n">นับ</th><th class="n">ยอดต่าง</th><th></th></tr></thead><tbody>${H.slice(0,12).map((l,k)=>`<tr style="cursor:default"><td class="num">${cntAt(l.cnt||l)}</td><td>${esc((l.cnt||l).by)}</td><td class="n num">${l.lines.length}</td><td class="n num">${l.lines.filter(cntD).length}</td><td class="c"><button type="button" class="btn sm" data-cs="${k}">ดูใบนับ</button></td></tr>`).join('')}</tbody></table></div></div>`:'';
 const cntHistOn=H=>$$('[data-cs]').forEach(b=>b.onclick=()=>countSheet(H[+b.dataset.cs]));
 const cS=x=>x.s??x.before,cC=x=>x.c??x.after,cntD=x=>cC(x)!==cS(x);
 /* ใบนับ 1 ใบ หน้าตาเดียวกับตอนนับ (ยอดในระบบตอนนับ กับนับจริง) */
