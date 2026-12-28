@@ -1021,3 +1021,7 @@ table.g.ro tbody tr{cursor:default}
 .cnt .wtop{grid-template-columns:minmax(0,220px) minmax(0,320px)}.xl{max-height:42vh;overflow:auto}.xl .olr{cursor:pointer}.xl input{width:18px;height:18px;flex:none;accent-color:var(--pri)}
 @media screen and (max-width:767px){.cnt .wtop{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.cnt .wtop label:last-child{grid-column:auto}}
 @media screen and (max-width:767px){.skbtn:has(#sX){display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}.skbtn #sX,.skbtn #sBk{padding:0 6px}.skbtn #sAdd{grid-column:1/-1}}
+/*b500 โลโก้ DiaLink ที่แถบหัว: จอ 1024 ขึ้นไปแบบเต็ม แคบกว่านั้นเฉพาะสัญลักษณ์ */
+.logo{flex:none;display:flex}.logo img{height:40px;width:auto;display:block}
+@media (min-width:768px) and (max-width:1023px){.top .ttl{left:236px}}
+@media screen and (max-width:767px){.top .logo{order:-3}.logo img{height:30px}.top .ttl{flex-basis:calc(100% - 215px)}}
