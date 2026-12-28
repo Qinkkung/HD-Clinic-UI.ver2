@@ -957,3 +957,10 @@ table.g.ro tbody tr{cursor:default}
 .rad label.sY,.sYt{color:#1B6E3E;font-weight:700}.rad label.sN,.sNt{color:#B3261E;font-weight:700}
 .rad label.sY input{accent-color:#1B6E3E}.rad label.sN input{accent-color:#B3261E}
 .svch{margin-top:14px}.chkb{margin-bottom:10px}.missl{margin:0;padding-left:22px;color:#B3261E;font-weight:700;font-size:17px}
+
+/*b440 ปุ่มแก้ไข ลบ ในรายการสต็อก · สำรองและนำเข้ารายการ */
+.ske>div{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.ske .btn{padding:0 12px}
+.skim{display:grid;gap:8px}.skim label{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;cursor:pointer}
+.skim label:has(input:checked){border-color:var(--pri);background:#EEF5FD}.skim input{width:18px;height:18px;margin:3px 0 0;flex:none;accent-color:var(--pri)}
+.skim small{display:block;font-size:14px;color:var(--ink2);margin-top:2px}.skim .dis{opacity:.65;cursor:not-allowed}
+@media (max-width:767px){.stt td.ske{display:block}.ske>div{justify-content:flex-end}.ske .btn{min-height:40px;padding:0 18px}.skbtn{flex-wrap:wrap}.skbtn .btn{flex:1 1 calc(50% - 4px)}.skbk{grid-template-columns:1fr!important}}

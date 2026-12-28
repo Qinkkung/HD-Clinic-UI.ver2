@@ -1573,23 +1573,77 @@ function stockList(){
       return `<tr data-it="${i.id}"><td><div class="itn"><button type="button" class="thb" data-gal="${i.id}" aria-label="${i.imgs.length?`ดูรูป ${esc(i.nm)} ${i.imgs.length} รูป`:`เพิ่มรูป ${esc(i.nm)}`}">${i.imgs[0]?`<img data-img="${i.imgs[0]}" alt="">${i.imgs.length>1?`<i class="num">${i.imgs.length}</i>`:''}`:noPic}</button><div><button type="button" class="stn">${esc(i.nm)}</button><small>${cut}</small></div></div></td>
         <td data-l="พร้อมใช้"><div><b class="num">${k.ready}</b><small>${esc(i.unit)}${more?'<br>'+more:''}</small></div></td>
         <td data-l="จุดสั่งซื้อ"><span class="num">${i.min}</span></td><td data-l="สถานะสต็อก">${stkTag(k.st)}</td>
-        <td data-l="หมดอายุเร็วสุด"><div>${k.nx?`<span class="num">${th(k.nx.exp)}</span><small>${esc(k.nx.lot)}</small>`:'–'}</div></td><td data-l="สถานะอายุสินค้า">${stkTag(k.ex)}</td></tr>`};
+        <td data-l="หมดอายุเร็วสุด"><div>${k.nx?`<span class="num">${th(k.nx.exp)}</span><small>${esc(k.nx.lot)}</small>`:'–'}</div></td><td data-l="สถานะอายุสินค้า">${stkTag(k.ex)}</td><td class="ske"><div><button type="button" class="btn sm" data-ed aria-label="แก้ไข ${esc(i.nm)}">แก้ไข</button><button type="button" class="btn sm redo" data-del aria-label="ลบ ${esc(i.nm)}">ลบ</button></div></td></tr>`};
   $('#kSheet').innerHTML=`<div class="stk">
-    <div class="skbar"><label class="f search">ค้นหารายการ<input class="in" id="sQ" placeholder="พิมพ์ชื่อรายการ"></label><div class="skbtn"><button class="btn" id="sIn" type="button">รับของเข้า</button><button class="btn" id="sOut" type="button">เบิกออก</button><button class="btn" id="sAdd" type="button">+ เพิ่มรายการ</button></div></div>
+    <div class="skbar"><label class="f search">ค้นหารายการ<input class="in" id="sQ" placeholder="พิมพ์ชื่อรายการ"></label><div class="skbtn"><button class="btn" id="sIn" type="button">รับของเข้า</button><button class="btn" id="sOut" type="button">เบิกออก</button><button class="btn" id="sBk" type="button">สำรองรายการ</button><button class="btn pri" id="sAdd" type="button">+ เพิ่มรายการ</button></div></div>
     ${lastCount?`<p class="muted" style="margin:0">นับล่าสุด ${fmtAt(lastCount.at)} โดย ${esc(lastCount.by)} · ${lastCount.lines.length} รายการ</p>`:''}
     ${Object.entries(GRP).map(([g,n])=>{const L=its.filter(i=>i.grp===g&&!i.off);
-      return `<section class="skg"><h3 class="grh">${n} <span class="muted">${L.length} รายการ</span></h3>${L.length?`<table class="stt fx"><colgroup><col style="width:30%"><col style="width:13%"><col style="width:10%"><col style="width:17%"><col style="width:14%"><col style="width:16%"></colgroup><thead><tr><th>รายการ</th><th>พร้อมใช้</th><th>จุดสั่งซื้อ</th><th>สถานะสต็อก</th><th>หมดอายุเร็วสุด</th><th>สถานะอายุสินค้า</th></tr></thead><tbody>${L.map(row).join('')}</tbody></table>`
+      return `<section class="skg"><h3 class="grh">${n} <span class="muted">${L.length} รายการ</span></h3>${L.length?`<table class="stt fx"><colgroup><col style="width:28%"><col style="width:11%"><col style="width:9%"><col style="width:14%"><col style="width:12%"><col style="width:13%"><col style="width:13%"></colgroup><thead><tr><th>รายการ</th><th>พร้อมใช้</th><th>จุดสั่งซื้อ</th><th>สถานะสต็อก</th><th>หมดอายุเร็วสุด</th><th>สถานะอายุสินค้า</th><th>จัดการ</th></tr></thead><tbody>${L.map(row).join('')}</tbody></table>`
         :`<div class="gre"><span class="muted">ยังไม่มี${n}</span></div>`}</section>`}).join('')}
-      <p class="muted" style="margin:0">พร้อมใช้ = ยอดที่ยังไม่หมดอายุ · ใกล้หมดอายุ = เหลือไม่เกิน ${EXPN} วัน · กดรูปเพื่อดูรูปทั้งหมด กดชื่อเพื่อดูล็อตและแก้ไขรายการ</p>
+      <p class="muted" style="margin:0">พร้อมใช้ = ยอดที่ยังไม่หมดอายุ · ใกล้หมดอายุ = เหลือไม่เกิน ${EXPN} วัน · กดรูปเพื่อดูรูปทั้งหมด กด แก้ไข เพื่อดูล็อต แก้ข้อมูล และใส่รูป</p>
     <div><h3 style="font-size:16px;margin:6px 0">ความเคลื่อนไหวล่าสุด</h3>
       <div class="tw"><table class="g"><thead><tr><th>เวลา</th><th>ประเภท</th><th>รายการ</th><th>โดย</th><th>จากเครื่อง</th></tr></thead><tbody>
       ${S.stock.log.slice(0,30).map(l=>`<tr style="cursor:default"><td class="num">${fmtAt(l.at)}</td><td>${esc(l.type)}</td><td style="white-space:normal">${stkLines(l,6)}</td><td>${esc(l.by)}</td><td>${l.from}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">ยังไม่มีรายการ</td></tr>'}
       </tbody></table></div></div></div>`;
   $('#sQ').oninput=e=>{const q=nmKey(e.target.value);$$('.skg').forEach(g=>{let n=0;$$('[data-it]',g).forEach(r=>{const ok=!q||nmKey($('.stn',r).textContent).includes(q);r.classList.toggle('hide',!ok);if(ok)n++});g.classList.toggle('hide',!!q&&!n)})};
-  $('#sIn').onclick=()=>moveStock(1);$('#sOut').onclick=()=>moveStock(-1);$('#sAdd').onclick=()=>editItem(null);
-  $$('.stt [data-it]').forEach(el=>el.onclick=e=>{const g=e.target.closest('[data-gal]');if(g&&S.stock.items.find(i=>i.id===g.dataset.gal)?.imgs.length)return itemPics(g.dataset.gal);editItem(el.dataset.it)});
+  $('#sIn').onclick=()=>moveStock(1);$('#sOut').onclick=()=>moveStock(-1);$('#sAdd').onclick=()=>editItem(null);$('#sBk').onclick=stkBackup;
+  $$('.stt [data-it]').forEach(el=>el.onclick=e=>{if(e.target.closest('[data-del]'))return delItem(el.dataset.it);const g=e.target.closest('[data-gal]');if(g&&S.stock.items.find(i=>i.id===g.dataset.gal)?.imgs.length)return itemPics(g.dataset.gal);editItem(el.dataset.it)});
   imgFill($('#kSheet'));
 }
+/* ลบรายการ: ซ่อนด้วย off ประวัติเดิมยังอยู่ ต้องไม่มีของเหลือ */
+async function delItem(id){const it=S.stock.items.find(i=>i.id===id);if(!it)return;const q=qOf(it);
+  if(q>0)return info('ลบไม่ได้',`<b>${esc(it.nm)}</b> ยังมีของเหลือ ${q} ${esc(it.unit)}<br>เบิกออกให้หมดก่อน แล้วค่อยลบ`);
+  if(!await confirmBox('ลบรายการ',`ลบ <b>${esc(it.nm)}</b> ออกจากสต็อก?<br>ประวัติรับเข้าและเบิกออกที่ผ่านมายังอยู่`,'ลบรายการ',true))return;it.off=true;save();renderStock()}
+/* ----- สำรองรายการสต็อกพร้อมรูป: ไฟล์ {type:'hd2-stock',at,hcode,items,log,imgs:{รหัส:{f,t}}} -----
+   นำเข้าได้ 2 แบบ: add = เพิ่มรายการที่ยังไม่มี (ยอด 0) และเติมรูปให้รายการที่ยังไม่มีรูป · all = แทนที่ทั้งสต็อก (เฉพาะไฟล์ของหน่วยเดียวกัน)
+   รหัสรูปออกใหม่ทุกครั้งที่นำเข้า เพราะหน่วยอื่นในเครื่องเดียวกันอาจใช้รหัสเดิมอยู่ */
+const STK0=()=>new Set(Object.values(PIC0).flat().map(x=>'stk:'+x));
+function stkRead(o){
+  if(!o||o.type!=='hd2-stock'||!Array.isArray(o.items)||!Array.isArray(o.log))return null;
+  const idOk=x=>typeof x==='string'&&/^[\w-]{1,40}$/.test(x),n=x=>Number.isFinite(x)&&x>=0?x:0,st=STK0(),seen=new Set();
+  const pic=v=>v&&/^data:image\/jpeg;base64,[\w+/=]+$/.test(v.f)&&/^data:image\/jpeg;base64,[\w+/=]+$/.test(v.t);
+  const items=[];for(const i of o.items){if(!i||!idOk(i.id)||seen.has(i.id)||typeof i.nm!=='string'||!i.nm.trim()||typeof i.unit!=='string'||!GRP[i.grp]||!Array.isArray(i.lots))return null;seen.add(i.id);
+    items.push({id:i.id,nm:i.nm,unit:i.unit,grp:i.grp,min:n(i.min),use:n(i.use),kind:['esa','dz'].includes(i.kind)?i.kind:'',...(i.off?{off:true}:{}),
+      lots:i.lots.filter(Boolean).map(l=>({lot:String(l.lot??''),exp:/^\d{4}-\d\d-\d\d$/.test(l.exp)?l.exp:'',q:n(l.q)})),
+      imgs:(Array.isArray(i.imgs)?i.imgs:[]).filter(x=>st.has(x)||(typeof x==='string'&&Object.hasOwn(o.imgs||{},x)&&pic(o.imgs[x]))).slice(0,IMG_MAX)})}
+  const f=x=>Number.isFinite(x)?x:undefined;
+  const log=o.log.filter(l=>l&&!isNaN(new Date(l.at))&&Array.isArray(l.lines)).map(l=>({at:String(l.at),type:String(l.type??''),by:String(l.by??''),from:l.from==='มือถือ'?'มือถือ':'คอม',
+    lines:l.lines.filter(x=>x&&idOk(x.id)).map(x=>JSON.parse(JSON.stringify({id:x.id,q:f(x.q),short:f(x.short),before:f(x.before),after:f(x.after)})))}));
+  return {items,log,imgs:o.imgs||{},hcode:/^\d{5}$/.test(o.hcode)?o.hcode:'',at:o.at}}
+async function stkSave(){const its=S.stock.items,imgs={};
+  for(const id of its.flatMap(i=>i.imgs))if(!imgStk(id)){const v=await imgGet(id);if(v)imgs[id]=v}
+  const b=new Blob([JSON.stringify({type:'hd2-stock',at:new Date().toISOString(),hcode:S.hcode||'',items:its,log:S.stock.log,imgs})],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='HD-stock-'+(S.hcode?S.hcode+'-':'')+TODAY+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+async function stkBackup(){const L=S.stock.items.filter(i=>!i.off),np=L.reduce((a,i)=>a+i.imgs.length,0);let file=null;
+  const v=await ask({title:'สำรองรายการสต็อก',cls:'mid',body:`<div class="stwo skbk"><div class="scard"><h3>สำรอง</h3><p>ไฟล์เดียวมีครบ: รายการ รูป ยอดคงเหลือ ล็อต และประวัติ</p><p class="muted">${L.length} รายการ · ${np} รูป</p><button type="button" class="btn pri" id="kD">ดาวน์โหลดไฟล์</button><div id="kDm" role="status"></div></div>
+    <div class="scard"><h3>นำเข้าจากไฟล์</h3><p>เลือกไฟล์ที่ดาวน์โหลดจากหน้านี้ เลือกได้ว่าจะเพิ่มเข้ารายการเดิม หรือแทนที่ทั้งหมด</p><input type="file" id="kF" accept=".json,application/json" hidden><button type="button" class="btn" id="kP">เลือกไฟล์</button></div></div>
+    <p class="muted" style="margin:10px 0 0">ในประวัติมี HN และชื่อผู้ทำรายการ เก็บไฟล์ไว้ในที่ปลอดภัย</p>`,
+    buttons:[{label:'ปิด',value:null,cancel:true}],
+    onOpen:(o,done)=>{$('#kD',o).onclick=async()=>{await stkSave();$('#kDm',o).innerHTML='<span class="durok">✓ ดาวน์โหลดแล้ว</span>'};$('#kP',o).onclick=()=>$('#kF',o).click();$('#kF',o).onchange=e=>{file=e.target.files[0];if(file)done('file')}}});
+  if(v!=='file')return;let d=null;try{d=stkRead(JSON.parse(await file.text()))}catch(e){}
+  if(!d)return info('เปิดไฟล์ไม่ได้','ไฟล์นี้ไม่ใช่ไฟล์สำรองรายการสต็อก หรือไฟล์เสียหาย ข้อมูลเดิมไม่เปลี่ยน');
+  const fi=d.items.filter(i=>!i.off),same=i=>S.stock.items.find(x=>!x.off&&x.grp===i.grp&&nmKey(x.nm)===nmKey(i.nm)),add=fi.filter(i=>!same(i)),fill=fi.filter(i=>i.imgs.length&&same(i)&&!same(i).imgs.length);
+  const own=d.hcode===(S.hcode||''),at=new Date(d.at);
+  const m=await ask({title:'นำเข้ารายการสต็อก',body:`<p style="margin:0 0 10px">ในไฟล์มี <b>${fi.length}</b> รายการ · <b>${fi.reduce((a,i)=>a+i.imgs.length,0)}</b> รูป<br><span class="muted">HCode ${esc(d.hcode||'-')}${isNaN(at)?'':' · สำรองเมื่อ '+th(iso(at))}</span></p>
+    <div class="skim"><label><input type="radio" name="kM" value="add" checked><span><b>เพิ่มเข้ารายการเดิม</b><small>เพิ่มใหม่ ${add.length} รายการ ยอดเริ่มที่ 0 · เติมรูปให้ ${fill.length} รายการที่ยังไม่มีรูป · ยอดเดิมไม่เปลี่ยน</small></span></label>
+    <label class="${own?'':'dis'}"><input type="radio" name="kM" value="all" ${own?'':'disabled'}><span><b>แทนที่ทั้งหมด</b><small>${own?'รายการ รูป ยอดคงเหลือ และประวัติ กลับไปเหมือนวันที่สำรอง':'ใช้ได้เฉพาะไฟล์ของหน่วยเดียวกัน'}</small></span></label></div>`,
+    buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'นำเข้า',cls:'pri',value:o=>$('[name=kM]:checked',o).value}]});
+  if(!m)return;
+  if(m==='add'&&!add.length&&!fill.length)return info('ไม่มีอะไรให้เพิ่ม','รายการและรูปในไฟล์มีอยู่ครบแล้ว');
+  if(m==='all'&&!await confirmBox('แทนที่สต็อกทั้งหมด','รายการ รูป ยอดคงเหลือ และประวัติสต็อกตอนนี้จะหายไป และย้อนกลับไม่ได้','แทนที่ทั้งหมด',true))return;
+  const put=[],before=JSON.stringify(S.stock);let nw=0;const nid=()=>Date.now().toString(36)+(nw++).toString(36)+Math.random().toString(36).slice(2,7);
+  try{const pics=async i=>{const r=[];for(const id of i.imgs){if(imgStk(id)){r.push(id);continue}const k='im'+nid();await imgPut(k,{f:d.imgs[id].f,t:d.imgs[id].t});put.push(k);r.push(k)}return r};
+    if(m==='add'){const P=[];for(const i of add)P.push({...i,id:'it'+nid(),lots:[],imgs:await pics(i)});const F=[];for(const i of fill)F.push([same(i),await pics(i)]);
+      S.stock.items.push(...P);F.forEach(([x,p])=>x.imgs=p)}
+    else{const N=[];for(const i of d.items)N.push({...i,imgs:await pics(i)});const has=new Set(N.map(i=>i.id));
+      /* รายการที่มีการใช้ในบันทึกการฟอกแต่ไม่อยู่ในไฟล์ เก็บชื่อไว้แบบซ่อน */
+      const used=new Set([...S.recs,...S.beds].filter(Boolean).flatMap(r=>[r.dzItem,...(r.drugs||[]).map(x=>x.it)]));
+      S.stock.items.filter(i=>used.has(i.id)&&!has.has(i.id)).forEach(i=>N.push({...i,off:true,lots:[],imgs:[]}));
+      const pic0={...(S.stock.pic0||{})};Object.keys(PIC0).forEach(k=>pic0[k]=1);S.stock={items:N,log:d.log,l47:1,pic0}}
+    save()}
+  catch(e){S.stock=JSON.parse(before);for(const k of put)await imgDel(k);return imgFail()}
+  imgClean();renderStock();
+  info('นำเข้าแล้ว',m==='add'?`เพิ่มรายการใหม่ ${add.length} รายการ · เติมรูป ${fill.length} รายการ`:`สต็อกกลับไปเหมือนในไฟล์แล้ว ${fi.length} รายการ`)}
 /* ดูรูปของรายการ: รูปใหญ่ + แถวรูปเล็ก */
 async function itemPics(id){const it=S.stock.items.find(i=>i.id===id);let n=0;
   const v=await ask({title:it.nm,cls:'mid gal',body:'<div id="gB"></div>',
@@ -1626,8 +1680,7 @@ async function editItem(id,g0){
         $('#eE',o).innerHTML=e?`<div class="bad">${e[1]}</div>`:'';if(e)$('#'+e[0],o).focus();return !e},
       value:o=>{const c=$('#eC',o).value;return {nm:$('#eN',o).value.trim(),unit:$('#eU',o).value.trim(),grp:$('#eG',o).value,min:num($('#eMin',o).value)||0,kind:c==='per'?'':c,use:c==='per'?num($('#eUse',o).value):0}}}]});
   if(!v)return;
-  if(v==='del'){const q=qOf(it);if(q>0)return info('ลบไม่ได้',`<b>${esc(it.nm)}</b> ยังมีของเหลือ ${q} ${esc(it.unit)}<br>เบิกออกให้หมดก่อน แล้วค่อยลบ`);
-    if(!await confirmBox('ลบรายการ',`ลบ <b>${esc(it.nm)}</b> ออกจากสต็อก?<br>ประวัติรับเข้าและเบิกออกที่ผ่านมายังอยู่`,'ลบรายการ',true))return;it.off=true;save();return renderStock()}
+  if(v==='del')return delItem(it.id);
   let ids;try{ids=await box.save()}catch(e){return imgFail()}
   Object.assign(it,v,{imgs:ids});if(id==null){it.id='it'+Date.now().toString(36);S.stock.items.push(it)}
   save();box.done();renderStock()}
