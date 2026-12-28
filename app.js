@@ -1564,7 +1564,6 @@ let kShow='mv',kGrp='',kQry='',stkF='',mvF='',mvN=50;
 let stkTab='list',kMon=TODAY.slice(0,7),kVal='left',kIt='';
 /* รายการที่ใช้งานอยู่ เรียงตามส่วน (ลบแล้ว = off เก็บไว้ให้ประวัติเก่าอ่านชื่อได้) */
 const stkOn=()=>Object.keys(GRP).flatMap(g=>S.stock.items.filter(i=>i.grp===g&&!i.off));
-const stkOpts=(label,sel)=>Object.entries(GRP).map(([g,n])=>{const L=stkOn().filter(i=>i.grp===g);return L.length?`<optgroup label="${n}">${L.map(i=>`<option value="${i.id}" ${i.id===sel?'selected':''}>${label(i)}</option>`).join('')}</optgroup>`:''}).join('');
 /* แท็บอยู่ใน hash ด้วย (#stock/count) รีเฟรชหรือเปิดจากลิงก์แล้วได้แท็บเดิม */
 const stkGo=k=>{stkTab=k;history.replaceState(null,'','#stock'+(k==='list'?'':'/'+k));renderStock()};
 /* ตัวเลขเตือนที่ปุ่มเมนู สต็อก: รายการที่ต่ำกว่าจุดสั่งซื้อ ใกล้หมดอายุ หรือหมดอายุ */
@@ -1876,14 +1875,14 @@ function stockGraph(){
   const u=it=>esc(it.unit),lab=x=>MS[+x.slice(5)-1];
   $('#kSheet').innerHTML=`<div class="row kf"><label class="f">ปี พ.ศ.<select class="in" id="kY">${ys.map(v=>`<option value="${v}" ${v===y?'selected':''}>${+v+543}</option>`).join('')}</select></label>
     <label class="f">ค่าที่แสดง<select class="in" id="kV">${Object.entries(KV).map(([k,t])=>`<option value="${k}" ${k===kVal?'selected':''}>${t}</option>`).join('')}</select></label>
-    <label class="f">รายการ<select class="in" id="kI"><option value="">ทุกรายการ</option>${stkOpts(i=>esc(i.nm),kIt)}</select></label></div>
+    <div class="f"><label class="fl" for="kI">รายการ</label><div id="kIb"></div></div></div>
     <p class="muted" style="margin:8px 0 0">${kVal==='left'?'<span class="wgbad">●</span> เหลือเท่ากับหรือต่ำกว่าจุดสั่งซื้อ · ':''}แตะหรือชี้ที่กราฟเพื่อดูค่า · ดูตัวเลขได้ที่ปุ่ม ตาราง</p>
     <div class="wgs">${C.map(({it,R,V},n)=>{const lim=kVal==='left'&&it.min>0,bad=lim?xs.filter(x=>isLow(it,V(x))):[],tot=xs.reduce((a,x)=>a+(R[x]?R[x][kVal]:0),0);
       return `<section class="wg" data-g="${n}"><div class="wgh kh">${it.imgs[0]?`<button type="button" class="thb rs" data-gal="${it.id}" aria-label="ดูรูป ${esc(it.nm)}"><img data-img="${it.imgs[0]}" alt=""></button>`:''}<h3>${esc(it.nm)}</h3><span class="muted">${GRP[it.grp]} · ${KV[kVal]} (${u(it)})${kVal==='left'?lim?` · จุดสั่งซื้อ ${f2(it.min)}`:'':` · รวม ${f2(tot)}`}</span></div>
         ${lim?bad.length?`<div class="wgsum bad"><b>⚠ ถึงจุดสั่งซื้อ ${bad.length} เดือน:</b> ${bad.slice(0,6).map(lab).join(', ')}${bad.length>6?` และอีก ${bad.length-6} เดือน`:''}</div>`:`<div class="wgsum ok">✓ ไม่มีเดือนที่ถึงจุดสั่งซื้อ</div>`:''}<div class="wgc"></div></section>`}).join('')}</div>
     ${none.length?`<p class="muted mt">${kVal==='left'?'ยังไม่มีประวัติ':`ไม่มี${KV[kVal]}`}ในปีนี้: ${none.slice(0,6).map(c=>`${esc(c.it.nm)} (${GRP[c.it.grp]})`).join(', ')}${none.length>6?` และอีก ${none.length-6} รายการ`:''}</p>`:''}`;
-  const on=(id,fn)=>{const e=$(id);if(e)e.onchange=()=>{if(e.value||id==='#kI'){fn(e.value);stockGraph()}}};
-  on('#kY',v=>{kMon=v+kMon.slice(4);if(kMon>TODAY.slice(0,7))kMon=TODAY.slice(0,7)});on('#kV',v=>kVal=v);on('#kI',v=>kIt=v);
+  const on=(id,fn)=>{const e=$(id);if(e)e.onchange=()=>{if(e.value){fn(e.value);stockGraph()}}};
+  on('#kY',v=>{kMon=v+kMon.slice(4);if(kMon>TODAY.slice(0,7))kMon=TODAY.slice(0,7)});on('#kV',v=>kVal=v);pickBox($('#kIb'),{id:'kI',its:all,value:kIt,all:'ทุกรายการ',onPick:v=>{kIt=v;stockGraph()}});
   $$('.kh [data-gal]').forEach(b=>b.onclick=()=>itemPics(b.dataset.gal));imgFill($('#kSheet'));
   const draw=()=>$$('#kSheet .wg').forEach(sec=>{const {it,R,V}=C[+sec.dataset.g],lim=kVal==='left'&&it.min>0;
     lineChart($('.wgc',sec),{t:it.nm+' '+KV[kVal],u:u(it),lo:lim?it.min:null,loT:'จุดสั่งซื้อ ',out:v=>lim&&isLow(it,v),s:[{k:'v',n:KV[kVal],c:'#4F7FE0'}]},xs,V,
@@ -1993,24 +1992,39 @@ async function xlsxRows(buf){
     out.push(G(x,'row').map(r=>{const row=[];G(r,'c').forEach(c=>{const L=(c.getAttribute('r')||'').replace(/\d+/g,'');let ci=0;for(const ch of L)ci=ci*26+ch.charCodeAt(0)-64;ci=L?ci-1:row.length;
       const t=c.getAttribute('t'),vv=G(c,'v')[0];row[ci]=t==='s'?ss[+vv?.textContent]??'':t==='inlineStr'?tx(c):vv?vv.textContent:''});return row}))}
   if(!out.length)throw bad();return out}
+/* ช่องเลือกรายการสต็อกแบบพิมพ์ค้นหา (ใช้แทน dropdown): แตะแล้วเห็นทุกรายการแยกหมวด พิมพ์ชื่อหรือรหัสเพื่อกรอง ลูกศรขึ้นลง + Enter เลือกได้
+   sub(i) = บรรทัดเล็กใต้ชื่อ · all = ข้อความตัวเลือก "ทุกรายการ" (ค่าว่าง) · พิมพ์ค้างไว้โดยไม่เลือก = กลับเป็นค่าเดิม */
+function pickBox(host,{id,its,value='',all='',sub=i=>esc(i.unit),auto=false,onPick}){let v=value,h=-1,L=[];const nm=()=>v?its.find(i=>i.id===v)?.nm||'':all;
+  host.classList.add('skpb');host.innerHTML=`<input class="in" id="${id}" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="${id}L" autocomplete="off" placeholder="พิมพ์ชื่อหรือรหัสเพื่อค้นหา" ${auto?'autofocus':''}><div class="skpl hide" id="${id}L" role="listbox"></div><small class="skps"></small>`;
+  const x=$('input',host),P=$('.skpl',host),show=()=>{x.value=nm();const i=its.find(i=>i.id===v);$('.skps',host).innerHTML=i&&!all?sub(i):''};
+  const close=()=>{P.classList.add('hide');x.setAttribute('aria-expanded','false');x.removeAttribute('aria-activedescendant')};
+  const hi=n=>{h=n;$$('[data-pk]',P).forEach((e,k)=>{const on=k===n;e.classList.toggle('on',on);e.setAttribute('aria-selected',on);if(on){x.setAttribute('aria-activedescendant',e.id);const t=e.offsetTop,b=t+e.offsetHeight;if(t<P.scrollTop+30)P.scrollTop=t-30;else if(b>P.scrollTop+P.clientHeight)P.scrollTop=b-P.clientHeight}})};
+  const list=q0=>{const q=nmKey(q0),M=its.filter(i=>!q||nmKey(i.nm).includes(q)||nmKey(i.code).includes(q));L=[...(all&&!q?['']:[]),...M.map(i=>i.id)];let n=0;const op=(k,t,s)=>`<div class="skpo" role="option" id="${id}o${n++}" data-pk="${k}"><b>${t}</b>${s?`<small>${s}</small>`:''}</div>`;
+    P.innerHTML=(all&&!q?op('',esc(all)):'')+Object.entries(GRP).map(([g,t])=>{const G=M.filter(i=>i.grp===g);return G.length?`<div class="olg">${t}</div>`+G.map(i=>op(i.id,esc(i.nm),sub(i))).join(''):''}).join('')||'<div class="empty">ไม่พบรายการนี้</div>';
+    P.classList.remove('hide');x.setAttribute('aria-expanded','true');P.scrollTop=0;x.removeAttribute('aria-activedescendant');hi(q?(L.length?0:-1):L.indexOf(v))};
+  const pick=k=>{v=k;show();close();onPick&&onPick(k)},open=()=>!P.classList.contains('hide');
+  x.onfocus=()=>{x.select();list('')};x.onclick=()=>{if(!open()){x.select();list('')}};x.oninput=()=>list(x.value);x.onblur=()=>{show();close()};
+  x.onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!open())return list('');if(L.length)hi((h+(e.key==='ArrowDown'?1:h<0?0:-1)+L.length)%L.length)}
+    else if(e.key==='Enter'&&open()){e.preventDefault();e.stopPropagation();if(h>=0)pick(L[h])}else if(e.key==='Escape'&&open()){e.stopPropagation();show();close()}};
+  P.onmousedown=e=>e.preventDefault();P.onclick=e=>{const o=e.target.closest('[data-pk]');if(o)pick(o.dataset.pk)};show();return {get value(){return v}}}
 /* รับเข้า: ต้องมีล็อตและวันหมดอายุ (วัสดุที่บนกล่องไม่มี ติ๊กบอกได้ ยาติ๊กไม่ได้) */
 const MIN_FROM=['ผู้ขาย','บริจาค','อื่นๆ'],OUTU=['ใช้ในหน่วย','ห้องตรวจ'],OUTX=['ชำรุด','หมดอายุ','คืนบริษัท'];
 const optL=L=>L.map(x=>`<option>${x}</option>`).join('');
 const stkLog=(type,lines,by,ref)=>{localStorage.setItem('hd2By:'+S.hcode,by);S.stock.log.unshift({at:new Date().toISOString(),type,lines,by,from:DEV(),...(ref?{ref}:{})});save();renderStock()};
 async function receiveStock(){
   const its=stkOn();if(!its.length)return info('ยังไม่มีรายการ','เพิ่มที่แท็บ จัดการรายการ ก่อน');
-  const itOf=o=>its.find(i=>i.id===$('#mI',o).value);
-  const v=await ask({title:'รับของเข้า',body:`<label class="f">รายการ *<select class="in" id="mI">${stkOpts(i=>`${esc(i.nm)} (มี ${qOf(i)} ${esc(i.unit)})`)}</select></label>
-    <div class="row mt2 two2"><label class="f">จำนวน *<input class="in num" id="mQ" inputmode="numeric" autocomplete="off" autofocus></label><label class="f">รับจาก *<select class="in" id="mR">${optL(MIN_FROM)}</select></label></div>
+  let pk;const itOf=()=>its.find(i=>i.id===pk.value);
+  const v=await ask({title:'รับของเข้า',body:`<div class="f"><label class="fl" for="mI">รายการ *</label><div id="mIb"></div></div>
+    <div class="row mt2 two2"><label class="f">จำนวน *<input class="in num" id="mQ" inputmode="numeric" autocomplete="off"></label><label class="f">รับจาก *<select class="in" id="mR">${optL(MIN_FROM)}</select></label></div>
     <div class="row mt2 two2"><label class="f">เลขล็อต *<input class="in" id="mL" autocomplete="off" maxlength="40"></label><label class="f">วันหมดอายุ *<input class="in" type="date" id="mE"></label></div>
     <label class="mnl hide" id="mNw"><input type="checkbox" id="mN"> บนกล่องไม่มีเลขล็อตหรือวันหมดอายุ</label>
     <label class="f mt2">ชื่อผู้ขาย หรือเลขที่ใบส่งของ (ถ้ามี)<input class="in" id="mF" maxlength="100"></label>
     <label class="f mt2">ผู้ทำรายการ *${staffSel('mB')}</label><div id="mErr" class="mt2"></div>`,
     buttons:[{label:'ยกเลิก',value:null,cancel:true},{label:'บันทึก',cls:'pri',value:o=>({it:itOf(o),q:cntInt($('#mQ',o).value),why:$('#mR',o).value,ref:$('#mF',o).value.trim(),by:$('#mB',o).value.trim(),lot:$('#mL',o).value.trim(),exp:$('#mE',o).value}),
       check:o=>{const by=$('#mB',o).value.trim(),no=$('#mN',o).checked,l=$('#mL',o).value.trim(),x=$('#mE',o).value;
-        const e=!(cntInt($('#mQ',o).value)>0)?['mQ','กรอกจำนวนเป็นตัวเลขจำนวนเต็ม']:!l&&!no?['mL','กรอกเลขล็อต']:!x&&!no?['mE','กรอกวันหมดอายุ']:x&&x<TODAY?['mE','ของหมดอายุแล้ว รับเข้าไม่ได้']:!by||by==='__new'?['mB','เลือกผู้ทำรายการ']:null;
+        const e=!itOf()?['mI','เลือกรายการ']:!(cntInt($('#mQ',o).value)>0)?['mQ','กรอกจำนวนเป็นตัวเลขจำนวนเต็ม']:!l&&!no?['mL','กรอกเลขล็อต']:!x&&!no?['mE','กรอกวันหมดอายุ']:x&&x<TODAY?['mE','ของหมดอายุแล้ว รับเข้าไม่ได้']:!by||by==='__new'?['mB','เลือกผู้ทำรายการ']:null;
         $('#mErr',o).innerHTML=e?`<div class="bad">${esc(e[1])}</div>`:'';if(e){const x=$('#'+e[0],o);(x.type!=='date'?x:x.closest('.f').querySelector('input:not([type=date])')||x).focus()}return !e}}],
-    onOpen:o=>{enterNext(o);const f=()=>{const sup=itOf(o).grp==='sup';$('#mNw',o).classList.toggle('hide',!sup);if(!sup)$('#mN',o).checked=false};$('#mI',o).onchange=f;f()}});
+    onOpen:o=>{enterNext(o);const f=()=>{const sup=itOf()?.grp==='sup';$('#mNw',o).classList.toggle('hide',!sup);if(!sup)$('#mN',o).checked=false};pk=pickBox($('#mIb',o),{id:'mI',its,auto:true,sub:i=>`มี ${qOf(i)} ${esc(i.unit)}`,onPick:()=>{f();$('#mQ',o).focus()}});f()}});
   if(!v)return;const it=v.it,l=it.lots.find(x=>x.lot===v.lot&&x.exp===v.exp);
   if(l)l.q+=v.q;else it.lots.push({lot:v.lot,exp:v.exp,q:v.q});
   stkLog('รับเข้า ('+v.why+')',[{id:it.id,q:v.q,lots:[{lot:v.lot,exp:v.exp,q:v.q}]}],v.by,v.ref);
