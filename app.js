@@ -1557,7 +1557,7 @@ const stkInfo=it=>{const L=it.lots.filter(l=>l.q>0);const good=L.filter(l=>!l.ex
   const lim=iso(new Date(+new Date(TODAY)+EXPN*864e5)),near=sum(good.filter(l=>l.exp&&l.exp<=lim));
   return {ready,expired,unk,nx,st,ex,near}};
 const stkTag=([c,i,t])=>`<span class="sk ${c}"><span aria-hidden="true">${i}</span> ${t}</span>`;
-let stkF='',mvF='',mvN=50;
+let kAll=false,stkF='',mvF='',mvN=50;
 let stkTab='list',kMon=TODAY.slice(0,7),kBy='m',kVal='left',kIt='';
 /* รายการที่ใช้งานอยู่ เรียงตามส่วน (ลบแล้ว = off เก็บไว้ให้ประวัติเก่าอ่านชื่อได้) */
 const stkOn=()=>Object.keys(GRP).flatMap(g=>S.stock.items.filter(i=>i.grp===g&&!i.off));
@@ -1763,22 +1763,21 @@ function stockAt(it,mv,k){const ds=Object.keys(mv),n=k.length;if(k>TODAY.slice(0
   const r={in:0,used:0,adj:0,left:qOf(it)};ds.forEach(d=>{const p=d.slice(0,n),x=mv[d];if(p===k){r.in+=x.in;r.used+=x.hd+x.out;r.adj+=x.adj}else if(p>k)r.left-=x.net});r.left=Math.max(0,r.left);return r}
 const monDays=m=>{const [y,n]=m.split('-').map(Number);return [...Array(new Date(y,n,0).getDate())].map((_,i)=>m+'-'+pad(i+1))};
 const isLow=(it,v)=>it.min>0&&v!=null&&v<=it.min;
+/* ตาราง: 1 รายการ 1 แถว ยกมา → รับเข้า → ใช้ไป → (ปรับยอด) → คงเหลือ กดแถวเพื่อดูรายวันและผู้ทำรายการ */
 function stockMon(){
-  const days=monDays(kMon),nd=days.length,L=S.stock.log.filter(l=>logDay(l).startsWith(kMon)),has={};L.forEach(l=>(has[logDay(l)]=has[logDay(l)]||[]).push(l));
-  const rows=it=>{const mv=stockMv(it),V=days.map(d=>stockAt(it,mv,d)),sum=k=>V.reduce((a,r)=>a+(r?r[k]:0),0);
-    const R=[['รับเข้า','in'],['ใช้ไป','used'],...(V.some(r=>r&&r.adj)?[['ปรับจากการนับ','adj']]:[]),['คงเหลือ','left']],last=V.filter(Boolean).at(-1);
-    return R.map(([t,k],j)=>`<tr>${j?'':`<td rowspan="${R.length}" class="wg"><div class="kn">${it.imgs[0]?`<img data-img="${it.imgs[0]}" alt="">`:''}<span>${esc(it.nm)}</span></div></td>`}<td>${t}</td>${j?'':`<td rowspan="${R.length}" class="c num">${it.min||''}</td><td rowspan="${R.length}" class="c">${esc(it.unit)}</td>`}${V.map((r,i)=>{const v=r?r[k]:null,s=k==='left'?f2(v):v?(k==='adj'&&v>0?'+':'')+f2(v):'';
-      return days[i]<=TODAY?`<td class="c num wc ${k==='left'&&isLow(it,v)?'wbad':''}" data-d="${days[i]}">${s}</td>`:'<td></td>'}).join('')}<td class="c num"><b>${k==='left'?(last?f2(last.left):''):sum(k)?f2(sum(k)):''}</b></td></tr>`).join('')};
-  $('#kSheet').innerHTML=`<div class="row"><label class="f">เดือน<input class="in" type="month" id="kM" value="${kMon}" max="${TODAY.slice(0,7)}"></label><span style="align-self:flex-end">มีรายการ <b class="num">${Object.keys(has).length}</b> วัน <span class="muted">· กดเลขวันหรือช่องไหนก็ได้ เพื่อดูรายการของวันนั้น</span></span><span style="flex:1"></span><button class="btn" id="kPrint" type="button" style="align-self:flex-end">พิมพ์</button></div>
-  <div class="tw mt2 wmon kmon"><table class="g"><thead><tr><th>รายการ</th><th>การเคลื่อนไหว</th><th class="c">จุดสั่งซื้อ</th><th class="c">หน่วย</th>${days.map((d,i)=>`<th class="c wd ${has[d]?'has':''}" ${d<=TODAY?`data-d="${d}"`:''}>${i+1}</th>`).join('')}<th class="c">รวม</th></tr></thead><tbody>
-  ${Object.entries(GRP).map(([g,n])=>{const I=stkOn().filter(i=>i.grp===g);return `<tr class="wsr"><td colspan="${5+nd}">${n}${I.length?'':' <span style="font-weight:400">ยังไม่มีรายการ</span>'}</td></tr>${I.map(rows).join('')}`}).join('')}
-  <tr><td colspan="4" class="c"><b>ผู้ทำรายการ</b></td>${days.map(d=>`<td class="c wby">${esc([...new Set((has[d]||[]).map(l=>l.by).filter(b=>b&&!/^HN /.test(b)))].join(', '))}</td>`).join('')}<td></td></tr>
-  </tbody></table></div>
-  <p class="muted mt2">เลขวันพื้นเขียว = มีรายการ · ตัวแดง = เหลือเท่ากับหรือต่ำกว่าจุดสั่งซื้อ · ใช้ไป = ตัดจากการฟอก + เบิกออก · ช่องรวมของคงเหลือ = ยอดล่าสุดของเดือน</p>`;
+  const its=stkOn(),R=its.map(it=>{const mv=stockMv(it),r=stockAt(it,mv,kMon),D=Object.keys(mv).filter(d=>d.startsWith(kMon)),net=D.reduce((a,d)=>a+mv[d].net,0),op=r?Math.max(0,r.left-net):0;
+    return {it,r,op,mv:D.length>0,sh:r?Math.max(0,r.used-(op+r.in+r.adj-r.left)):0}}),M=R.filter(x=>x.mv),adj=M.some(x=>x.r?.adj),show=kAll?R:M,n=v=>v?f2(v):'<span class="z">0</span>';
+  $('#kSheet').innerHTML=`<div class="row kmh"><label class="f">เดือน<input class="in" type="month" id="kM" value="${kMon}" max="${TODAY.slice(0,7)}"></label><div class="seg" id="kA"><button type="button" class="${kAll?'':'on'}">มีการเคลื่อนไหว ${M.length}</button><button type="button" class="${kAll?'on':''}">ทุกรายการ ${R.length}</button></div><span class="kgap"></span><button class="btn" id="kPrint" type="button">พิมพ์</button></div>
+  ${show.length?`<p class="muted" style="margin:8px 0">กดรายการเพื่อดูแต่ละวัน และใครเป็นคนทำ</p><div class="tw"><table class="g kml kms"><thead><tr><th>รายการ</th><th class="n">ยกมา</th><th class="n">รับเข้า</th><th class="n">ใช้ไป</th>${adj?'<th class="n">ปรับยอด</th>':''}<th class="n">คงเหลือ</th></tr></thead><tbody>
+  ${Object.entries(GRP).map(([g,t])=>{const I=show.filter(x=>x.it.grp===g);return I.length?`<tr class="wsr"><td colspan="${adj?6:5}">${t}</td></tr>`+I.map(({it,r,op,sh})=>`<tr data-ki="${it.id}"><td class="cnm"><button type="button" class="kbt">${esc(it.nm)}</button><small>${esc(it.unit)}${it.min?` · จุดสั่งซื้อ ${f2(it.min)}`:''}</small></td>${r?`<td class="n num" data-l="ยกมา">${n(op)}</td><td class="n num" data-l="รับเข้า">${n(r.in)}</td><td class="n num" data-l="ใช้ไป">${n(r.used)}${sh?`<small>ไม่มีของตัด ${f2(sh)}</small>`:''}</td>${adj?`<td class="n num" data-l="ปรับยอด">${r.adj>0?'+':''}${n(r.adj)}</td>`:''}<td data-l="คงเหลือ" class="n num kl ${isLow(it,r.left)?'low':''}">${f2(r.left)}${isLow(it,r.left)?'<small>ควรสั่งซื้อ</small>':''}</td>`:`<td class="c muted" colspan="${adj?5:4}">ยังไม่มีประวัติ</td>`}</tr>`).join(''):''}).join('')}
+  </tbody></table></div><p class="muted mt2">ใช้ไป = ตัดจากการฟอก + เบิกออก</p>`:'<div class="empty mt2">เดือนนี้ไม่มีการเคลื่อนไหว</div>'}`;
   $('#kM').onchange=e=>{if(e.target.value){kMon=e.target.value;stockMon()}};$('#kPrint').onclick=()=>print();
-  $$('.kmon [data-d]').forEach(c=>c.onclick=()=>stockDay(c.dataset.d));imgFill($('#kSheet'))}
-function stockDay(d){const L=S.stock.log.filter(l=>logDay(l)===d);
-  return ask({title:'รายการวันที่ '+th(d),cls:'mid',body:L.length?`<div class="tw"><table class="g ro"><thead><tr><th>เวลา</th><th>ประเภท</th><th>รายการ</th><th>โดย</th></tr></thead><tbody>${L.map(l=>`<tr><td class="num">${pad(new Date(l.at).getHours())}:${pad(new Date(l.at).getMinutes())}</td><td>${esc(l.type)}</td><td style="white-space:normal">${stkLines(l)}</td><td>${esc(l.by)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">วันนี้ไม่มีรายการ</div>',buttons:[{label:'ปิด',cls:'pri',value:true,cancel:true}]})}
+  $$('#kA button').forEach((b,i)=>b.onclick=()=>{kAll=!!i;stockMon()});$$('[data-ki]').forEach(t=>t.onclick=()=>stockDays(t.dataset.ki))}
+/* รายวันของรายการเดียวในเดือนที่เลือก เฉพาะวันที่มีการเคลื่อนไหว */
+function stockDays(id){const it=S.stock.items.find(i=>i.id===id),mv=stockMv(it),D=Object.keys(mv).filter(d=>d.startsWith(kMon)).sort(),adj=D.some(d=>mv[d].adj),v=x=>x?f2(x):'';
+  const who=d=>{const L=S.stock.log.filter(l=>logDay(l)===d&&l.lines.some(x=>x.id===id)),hd=L.filter(l=>/^ตัดจากการฟอก/.test(l.type)).length;
+    return [...new Set(L.filter(l=>!/^ตัดจากการฟอก/.test(l.type)).map(l=>l.by).filter(Boolean))].map(esc).concat(hd?[`ตัดจากการฟอก ${hd} ครั้ง`]:[]).join(', ')};
+  return ask({title:MTH[+kMon.slice(5)-1]+' '+(+kMon.slice(0,4)+543),cls:'mid kdd',body:`<b style="font-size:17px">${esc(it.nm)}</b> <span class="muted">(${esc(it.unit)})</span>${D.length?`<table class="g ro kml mt2"><thead><tr><th>วันที่</th><th class="n">รับเข้า</th><th class="n">ใช้ไป</th>${adj?'<th class="n">ปรับยอด</th>':''}<th class="n">คงเหลือ</th><th>ผู้ทำรายการ</th></tr></thead><tbody>${D.map(d=>{const r=stockAt(it,mv,d),x=mv[d];return `<tr><td class="num">${+d.slice(8)}</td><td class="n num">${v(x.in)}</td><td class="n num">${v(x.hd+x.out)}</td>${adj?`<td class="n num">${x.adj>0?'+':''}${v(x.adj)}</td>`:''}<td class="n num kl ${r&&isLow(it,r.left)?'low':''}">${r?f2(r.left):''}</td><td class="cnm">${who(d)}</td></tr>`}).join('')}</tbody></table>`:'<div class="empty mt2">เดือนนี้ไม่มีการเคลื่อนไหว</div>'}`,buttons:[{label:'ปิด',cls:'pri',value:true,cancel:true}]})}
 /* กราฟเส้นแบบระบบน้ำ รายการละกราฟ: รายวันใน 1 เดือน หรือรายเดือนทั้งปี */
 const KV={left:'คงเหลือ',used:'ใช้ไป',in:'รับเข้า'};
 function stockGraph(){
@@ -1792,7 +1791,7 @@ function stockGraph(){
     ${yr?`<label class="f">ปี พ.ศ.<select class="in" id="kY">${ys.map(v=>`<option value="${v}" ${v===y?'selected':''}>${+v+543}</option>`).join('')}</select></label>`:`<label class="f">เดือน<input class="in" type="month" id="kM" value="${kMon}" max="${TODAY.slice(0,7)}"></label>`}
     <label class="f">ค่าที่แสดง<select class="in" id="kV">${Object.entries(KV).map(([k,t])=>`<option value="${k}" ${k===kVal?'selected':''}>${t}</option>`).join('')}</select></label>
     <label class="f">รายการ<select class="in" id="kI"><option value="">ทุกรายการ</option>${stkOpts(i=>esc(i.nm),kIt)}</select></label></div>
-    <p class="muted" style="margin:8px 0 0">${kVal==='left'?'<span class="wgbad">●</span> เหลือเท่ากับหรือต่ำกว่าจุดสั่งซื้อ · ':''}แตะหรือชี้ที่กราฟเพื่อดูค่า · ดูตัวเลขทั้งหมดที่ ตารางรายเดือน</p>
+    <p class="muted" style="margin:8px 0 0">${kVal==='left'?'<span class="wgbad">●</span> เหลือเท่ากับหรือต่ำกว่าจุดสั่งซื้อ · ':''}แตะหรือชี้ที่กราฟเพื่อดูค่า · ดูตัวเลขได้ที่ปุ่ม ตาราง</p>
     <div class="wgs">${C.map(({it,R,V},n)=>{const lim=kVal==='left'&&it.min>0,bad=lim?xs.filter(x=>isLow(it,V(x))):[],tot=xs.reduce((a,x)=>a+(R[x]?R[x][kVal]:0),0);
       return `<section class="wg" data-g="${n}"><div class="wgh kh">${it.imgs[0]?`<button type="button" class="thb rs" data-gal="${it.id}" aria-label="ดูรูป ${esc(it.nm)}"><img data-img="${it.imgs[0]}" alt=""></button>`:''}<h3>${esc(it.nm)}</h3><span class="muted">${GRP[it.grp]} · ${KV[kVal]} (${u(it)})${kVal==='left'?lim?` · จุดสั่งซื้อ ${f2(it.min)}`:'':` · รวม ${f2(tot)}`}</span></div>
         ${lim?bad.length?`<div class="wgsum bad"><b>⚠ ถึงจุดสั่งซื้อ ${bad.length} ${yr?'เดือน':'วัน'}:</b> ${bad.slice(0,6).map(lab).join(', ')}${bad.length>6?` และอีก ${bad.length-6} ${yr?'เดือน':'วัน'}`:''}</div>`:`<div class="wgsum ok">✓ ไม่มี${yr?'เดือน':'วัน'}ที่ถึงจุดสั่งซื้อ</div>`:''}<div class="wgc"></div></section>`}).join('')}</div>
@@ -1824,7 +1823,7 @@ function stockCount(){
     <div class="wv"><input class="in num" data-c="${i.id}" value="${esc(V[i.id]??'')}" inputmode="numeric" enterkeyhint="next" autocomplete="off" placeholder="นับจริง" aria-label="นับจริง ${esc(i.nm)}"><span class="wu">${esc(i.unit)}</span></div></div>`;
   let n0=0;
   $('#kSheet').innerHTML=`<div class="wat cnt">
-    <div class="wtop"><label class="f">วันที่นับ<input class="in num" value="${th(TODAY)}" readonly tabindex="-1"></label><button type="button" class="btn" id="cX" style="align-self:flex-end">เปิดไฟล์ Excel</button><label class="f">ผู้นับ *${staffSel('cBy')}</label></div>
+    <div class="wtop"><label class="f">วันที่นับ<input class="in num" value="${th(TODAY)}" readonly tabindex="-1"></label><button type="button" class="btn" id="cX" style="align-self:flex-end">นำเข้าจาก Excel</button><label class="f">ผู้นับ *${staffSel('cBy')}</label></div>
     <input type="file" id="cF" accept=".xlsx" hidden>
     <div id="cM" aria-live="polite">${cntMsg||(Object.keys(V).length?'<div class="ok">ใส่ตัวเลขที่กรอกค้างไว้ให้แล้ว</div>':'')}</div>
     <div class="row cntf"><label class="f search">ค้นหารายการ<input class="in" id="cQ" placeholder="พิมพ์ชื่อรายการ"></label><div class="seg" id="cS"><button type="button" data-f="all">ทั้งหมด</button><button type="button" data-f="todo">ยังไม่ได้นับ</button><button type="button" data-f="diff">ยอดต่าง</button></div></div>

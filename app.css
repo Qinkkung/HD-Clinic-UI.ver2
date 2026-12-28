@@ -999,3 +999,20 @@ table.g.ro tbody tr{cursor:default}
 .olq{display:flex;gap:4px;flex:none}.olq .btn{width:40px;min-width:0;padding:0;font-size:20px}.olq .in{width:64px;text-align:center}
 @media (max-width:767px){.olr{padding:8px;gap:8px}.olq .in{width:52px;padding:0 4px}}
 @supports not (scrollbar-gutter:stable){@media screen and (min-width:768px){main.wrap,main.wrap.fit{overflow-y:scroll}}}
+/*b480 รายงานรายเดือนของสต็อก: 1 รายการ 1 แถว */
+.kmh{align-items:flex-end}.kml{width:100%}.kml th,.kml td{white-space:nowrap}.kml .cnm{white-space:normal;overflow-wrap:anywhere}
+.kml thead th:first-child{width:auto}.kml .n{width:110px}.kml td.n small{display:block;font-size:12px;color:var(--ink2);font-weight:400}.kml .z{color:#6B7683}
+.kml .kl{font-weight:700}.kml .kl.low,.kml .kl.low small{color:#B93B2E}.kml .kl.low{background:#FDECEA}
+.kml .kbt{border:0;background:none;padding:0;font:inherit;font-weight:600;color:inherit;text-align:left;cursor:pointer;min-height:24px}
+.kml [data-ki]{cursor:pointer}.kml [data-ki]:hover td{background:#F1F6FB}.kdd .kml .n{width:86px}.kdd .kml td:first-child{width:56px}
+@media (max-width:767px){.kmh .f,.kmh .seg{flex:1 1 100%}.kmh .seg button{flex:1}.kml th,.kml td{padding-left:4px;padding-right:4px;font-size:14px}.kml .n,.kdd .kml .n{width:52px}.kml td.n small{white-space:normal}.kdd .kml td:first-child{width:36px}}
+@media print{#kA,.row:has(#kPrint)~p,.nbd{display:none!important}.kml tr{break-inside:avoid}}
+.kgap{flex:1}.kml .wsr td{background:#FBF3C9;font-weight:700}
+@media screen and (max-width:767px){.kgap{display:none}.kmh .f{flex:1 1 0;min-width:0}.kmh .seg{order:3}
+  .kms,.kms tbody{display:block}.kms thead{display:none}.kms tr{display:flex;flex-wrap:wrap;border-bottom:1px solid #333}.kms tr:last-child{border-bottom:0}.kms td{border:0!important}
+  .kms .cnm,.kms td[colspan]{flex:1 0 100%;padding:8px 8px 2px;text-align:left}.kms .wsr td{padding:6px 8px}.kms td[colspan]:not(:only-child){padding:0 8px 8px}
+  .kms .n{flex:1 1 0;min-width:0;width:auto;text-align:center;padding:4px 2px 8px;font-size:16px}.kms .n::before{content:attr(data-l);display:block;font-size:12px;font-weight:400;color:var(--ink2)}
+  .cnt .wtop{grid-template-columns:minmax(0,1fr) auto}.cnt .wtop .in{min-width:0;width:100%}}
+@media screen and (max-width:767px){.kms tr,.kms td,.kms .wsr td{height:auto!important}.cnth td,.cnth th{white-space:normal}}
+@media screen and (max-width:767px){.kms td.n{text-align:center}.cnth .btn{padding:0 8px;min-width:0}.cnth td,.cnth th{padding-left:4px;padding-right:4px;font-size:13px}}
+@media print{#wAlert{display:none!important}}
