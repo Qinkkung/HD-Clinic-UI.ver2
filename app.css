@@ -1016,3 +1016,4 @@ table.g.ro tbody tr{cursor:default}
 @media screen and (max-width:767px){.kms tr,.kms td,.kms .wsr td{height:auto!important}.cnth td,.cnth th{white-space:normal}}
 @media screen and (max-width:767px){.kms td.n{text-align:center}.cnth .btn{padding:0 8px;min-width:0}.cnth td,.cnth th{padding-left:4px;padding-right:4px;font-size:13px}}
 @media print{#wAlert{display:none!important}}
+@media screen and (max-width:767px){.cnth table{width:100%}.cnth td,.cnth th{overflow-wrap:anywhere}.cnth .btn{padding:0 4px;font-size:14px}}
